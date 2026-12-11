@@ -163,7 +163,7 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
       <li>Press Rate my voice, say the line, then pause. You will see scores for pronunciation and voice modulation, a picture of your pitch, and tips.</li>
       <li>Type your student ID at the top. Press Record my voice, say the line, press Stop, listen to yourself, then check that the message says Sent. If sending does not work, press Download a copy or Share recording and send the file to your teacher yourself.</li>
     </ol>
-    <p class="small">Your browser&#39;s own speech service listens to your voice and the page checks which words were recognised. When you press Rate my voice or Record my voice, the page also keeps your recording on your phone for this visit and measures your pitch, stress, pace and pauses. Each recording is sent to your teacher automatically as soon as you stop recording, using the student ID you typed. Listen to the tips under each line and use your own ear as well.</p>
+    <p class="small">Your browser&#39;s own speech service listens to your voice and the page checks which words were recognised. When you press Rate my voice or Record my voice, the page also keeps your recording saved on this phone or computer and measures your pitch, stress, pace and pauses. Each recording is sent to your teacher automatically as soon as you stop recording, using the student ID you typed. Listen to the tips under each line and use your own ear as well.</p>
   </div>
 
   <details class="card how">
@@ -195,10 +195,10 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
 
 
   <div class="card own" id="takescard">
-    <h2>My recordings this visit</h2>
-    <p class="small">Every time you press Rate my voice or Record my voice, the recording is kept here and sent to your teacher automatically. If a recording shows an error, press Send to my teacher under it. Recordings stay here only until you close or refresh this page.</p>
+    <h2>My saved recordings</h2>
+    <p class="small">Every time you press Rate my voice or Record my voice, the recording is kept here and sent to your teacher automatically. If a recording shows an error, press Send to my teacher under it. Recordings stay saved on this phone or computer, even if you close or refresh the page, until you delete them. They are not shared between devices.</p>
     <div id="takelist"></div>
-    <div class="btns" style="margin-top:10px"><button class="btn primary hidden" id="sendall">Send all to my teacher</button></div>
+    <div class="btns" style="margin-top:10px"><button class="btn primary hidden" id="sendall">Send all to my teacher</button><button class="btn" id="deltakes">Delete recordings from this device</button></div>
     <p class="small" id="takemsg"></p>
   </div>
 
@@ -222,6 +222,7 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
     <div id="hist"><span class="small">Nothing yet. Your best scores are saved on this device.</span></div>
     <div class="btns" style="margin-top:10px"><button class="btn" id="clear">Clear history</button></div>
   </div>
+  <p class="small" style="text-align:center">Page version: 11 Dec 2026, recordings saved on the device and sent to Google Drive</p>
 </div>
 
 <script>
@@ -565,7 +566,7 @@ function makeReport(){
   var d=new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
   var out=["Speaking practice report","Student ID: "+name,"Date: "+d];
   var nSent=takes.filter(function(t){return t.sent}).length;
-  out.push("Recordings made this visit: "+takes.length+" (sent to teacher: "+nSent+")","");
+  out.push("Recordings saved on this device: "+takes.length+" (sent to teacher: "+nSent+")","");
   takes.forEach(function(tk,i){
     out.push("Recording "+(i+1)+": "+tk.key+", take "+tk.take);
     out.push("File: "+tk.name+" ("+(tk.sent?"sent to teacher":(tk.saved?"saved on this phone":"not sent yet"))+")");
@@ -664,7 +665,7 @@ function showClip(blob,ext){
   recSt.name=(sidVal()||"NOID")+"_"+key+"_t"+recSt.counts[key]+"."+ext;
   recSt.url=URL.createObjectURL(blob);
   var tk={key:key,text:unitText(),name:recSt.name,ext:ext,blob:blob,url:recSt.url,take:recSt.counts[key],sent:false,sending:false,saved:false,pron:null,mod:null,overall:null,advice:[],meas:"",msg:"",fresh:true};
-  recSt.take=tk;takes.push(tk);renderTakes();
+  recSt.take=tk;takes.push(tk);renderTakes();persistTake(tk);
   if(ext==="wav"&&sidVal())setTimeout(function(){sendTake(tk)},50);
   $("player").src=recSt.url;
   $("recbox").classList.remove("hidden");
@@ -1005,7 +1006,7 @@ function finishRating(){
       var lc=mod.checks&&mod.checks.length?mod.checks[mod.checks.length-1]:null;
       tk.meas="Pitch movement "+mod.range.toFixed(1)+" semitones, pace "+mod.wpm+" words per minute, "+mod.peaks+" stress peaks heard for "+nStressR+" stressed words"+(lc&&lc.act!=="unknown"?", final tone expected "+lc.exp+" and heard "+lc.act:"")+".";
     }else tk.mod={ok:false,events:[],tips:[]};
-    renderTakes();
+    renderTakes();persistTake(tk);
   }
   if(overall!=null)save(unitText(),pron?pron.pct:0,overall);
 }
@@ -1101,7 +1102,7 @@ function sendTake(tk,after){
   tk.sending=true;tk.msg="Sending "+tk.name+" ... keep this page open.";renderTakes();
   if(recSt.take===tk)$("recmsg").textContent=tk.msg;
   uploadTake(tk,function(ok,msg){
-    tk.sending=false;if(ok)tk.sent=true;tk.msg=msg;renderTakes();
+    tk.sending=false;if(ok)tk.sent=true;tk.msg=msg;renderTakes();persistTake(tk);
     if(recSt.take===tk)$("recmsg").textContent=msg;
     if(after)after();
   });
@@ -1133,6 +1134,58 @@ function renderTakes(){
   });
 }
 renderTakes();
+var tdb=null;
+function dbOpen(cb){
+  if(tdb){cb(tdb);return}
+  if(!window.indexedDB){cb(null);return}
+  try{
+    var rq=indexedDB.open("shadow_takes",1);
+    rq.onupgradeneeded=function(){rq.result.createObjectStore("takes",{keyPath:"id"})};
+    rq.onsuccess=function(){tdb=rq.result;cb(tdb)};
+    rq.onerror=function(){cb(null)};
+  }catch(x){cb(null)}
+}
+function persistTake(tk){
+  if(!tk.id)tk.id=Date.now()*1000+Math.floor(Math.random()*1000);
+  dbOpen(function(db){
+    if(!db)return;
+    try{
+      var o={};
+      ["id","key","text","name","ext","blob","take","sent","saved","pron","mod","overall","advice","meas","msg"].forEach(function(k){o[k]=tk[k]});
+      if(o.msg&&/^Sending/.test(o.msg))o.msg="";
+      db.transaction("takes","readwrite").objectStore("takes").put(o);
+    }catch(x){}
+  });
+}
+function loadTakes(){
+  dbOpen(function(db){
+    if(!db)return;
+    try{
+      var rq=db.transaction("takes").objectStore("takes").getAll();
+      rq.onsuccess=function(){
+        var arr=(rq.result||[]).sort(function(a,b){return a.id-b.id}),cur=takes.splice(0),seen={};
+        arr.forEach(function(o){
+          seen[o.id]=1;o.url=URL.createObjectURL(o.blob);o.sending=false;o.fresh=false;takes.push(o);
+          recSt.counts[o.key]=Math.max(recSt.counts[o.key]||0,o.take||0);
+        });
+        cur.forEach(function(t){if(!t.id||!seen[t.id])takes.push(t)});
+        renderTakes();
+      };
+    }catch(x){}
+  });
+}
+var delArmed=false;
+$("deltakes").onclick=function(){
+  var b=this;
+  if(!delArmed){delArmed=true;b.textContent="Press again to delete all recordings from this device";setTimeout(function(){delArmed=false;b.textContent="Delete recordings from this device"},6000);return}
+  delArmed=false;b.textContent="Delete recordings from this device";
+  dbOpen(function(db){if(db){try{db.transaction("takes","readwrite").objectStore("takes").clear()}catch(x){}}});
+  takes.forEach(function(t){try{URL.revokeObjectURL(t.url)}catch(x){}});
+  takes.length=0;recSt.counts={};renderTakes();
+  $("takemsg").textContent="Recordings deleted from this device. Copies already sent to your teacher are not affected.";
+};
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(x){}
+loadTakes();
 $("sharerec").onclick=function(){
   if(!recSt.wav)return;
   var f=new File([recSt.wav],recSt.name,{type:recSt.wav.type});
