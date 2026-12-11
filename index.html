@@ -222,9 +222,12 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
 
   <div class="card own">
     <h2>Send your practice report</h2>
-    <p class="small">The report uses the student ID typed in the Student ID box. It lists every recording from this visit with its scores, the seconds to practise, and advice on how to improve.</p>
+    <p class="small">The report uses the student ID typed in the Student ID box. It lists every recording with its scores, pitch map, the seconds to practise, and advice on how to improve.</p>
+    <div class="btns"><button class="btn primary" id="pdfrep">Make my report as PDF</button><button class="btn hidden" id="pdfdl">Download the PDF</button></div>
+    <p class="small">The PDF is sent to your teacher automatically, into the same folder as your voice recordings. You can also download it.</p>
+    <p class="small" style="margin-top:14px">If you prefer plain text, use the box below.</p>
     <textarea id="report" readonly style="min-height:260px;font:.85rem/1.45 -apple-system,Segoe UI,Roboto,sans-serif"></textarea>
-    <div class="btns" style="margin-top:10px"><button class="btn primary" id="mkrep">Make my report</button><button class="btn" id="cprep">Copy</button><button class="btn hidden" id="shrep">Share</button></div>
+    <div class="btns" style="margin-top:10px"><button class="btn" id="mkrep">Show my report as text</button><button class="btn" id="cprep">Copy</button><button class="btn hidden" id="shrep">Share</button></div>
     <p class="small" id="repmsg"></p>
   </div>
 
@@ -240,7 +243,7 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
     <div id="hist"><span class="small">Nothing yet. Your best scores are saved on this device.</span></div>
     <div class="btns" style="margin-top:10px"><button class="btn" id="clear">Clear history</button></div>
   </div>
-  <p class="small" style="text-align:center">Page version: 11 Dec 2026, records kept separately for each student ID</p>
+  <p class="small" style="text-align:center">Page version: 11 Dec 2026, report can be made as a PDF and sent to your teacher</p>
 </div>
 
 <script>
@@ -584,18 +587,19 @@ function makeReport(){
     out.push("Recording "+(i+1)+": "+tk.key+", take "+tk.take);
     out.push("File: "+tk.name+" ("+(tk.sent?"sent to teacher":(tk.saved?"saved on this phone":"not sent yet"))+")");
     out.push("Line: "+tk.text);
+    if(tk.heard)out.push("Heard: "+tk.heard);
     if(tk.overall!=null){
       var ov=tk.overall,band=ov>=80?"Strong":ov>=60?"Good":ov>=40?"Developing":"Keep practising";
       out.push("Scores: pronunciation "+(tk.pron?tk.pron.score+"%":"not measured")+", voice modulation "+(tk.mod&&tk.mod.ok?tk.mod.score+"%":"not measured")+", overall "+ov+"% ("+band+")");
       if(tk.meas)out.push("Measurements: "+tk.meas);
-      if(tk.pron&&tk.pron.missed&&tk.pron.missed.length)out.push("Words to practise: "+tk.pron.missed.join(", "));
+      if(tk.pron&&tk.pron.missed&&tk.pron.missed.length)out.push("Stressed words to practise: "+tk.pron.missed.join(", "));
       if(tk.mod&&tk.mod.events&&tk.mod.events.length){
         out.push("Moments to practise:");
         tk.mod.events.forEach(function(e,k){out.push("  "+(k+1)+". At "+e.t.toFixed(1)+" s. "+e.msg)});
       }else if(tk.mod&&tk.mod.ok){out.push("Moments to practise: none found in this take.")}
       if(tk.mod&&tk.mod.tips&&tk.mod.tips.length){out.push("Feedback:");tk.mod.tips.forEach(function(x){out.push("  "+x)})}
       if(tk.advice&&tk.advice.length){out.push("How to improve:");tk.advice.forEach(function(x){out.push("  "+x)})}
-    }else out.push("This take was not rated, so there is no score. Use Record and rate my voice to get feedback.");
+    }else out.push(tk.partial?tk.partial:"This take was not rated, so there is no score. Use Record and rate my voice to get feedback.");
     out.push("");
   });
   out=out.concat(progText());
@@ -621,8 +625,208 @@ $("cprep").onclick=function(){
 };
 if(navigator.share){
   $("shrep").classList.remove("hidden");
-  $("shrep").onclick=function(){var t=$("report").value||makeReport();navigator.share({title:"Speaking practice report",text:t}).catch(function(){})};
+  $("shrep").onclick=function(){var t=$("report").value||makeReport();navigator.share({text:t}).catch(function(){})};
 }
+
+/*PDF-START*/
+var PDF_WR=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,761,222,556,333,1000,556,556,333,1000,667,333,1000,761,611,761,761,222,222,333,333,350,556,1000,333,1000,500,333,944,761,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],PDF_WB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,761,278,556,500,1000,556,556,333,1000,667,333,1000,761,611,761,761,278,278,500,500,350,556,1000,333,1000,556,333,944,761,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+var pdfImg={},pdfSt={url:"",name:"",busy:false};
+function pdfClean(s){
+  s=String(s==null?"":s).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...").replace(/[↗↘]/g,"").replace(/ /g," ");
+  var o="";
+  for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);o+=((c>=32&&c<=126)||(c>=160&&c<=255))?s.charAt(i):(c===9?" ":"?")}
+  return o;
+}
+function pw(s,bold){var T=bold?PDF_WB:PDF_WR,w=0;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);w+=(c>=32&&c<=255?T[c-32]:556)||556}return w/1000}
+function pdfStr(s){
+  var o="(";
+  for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);if(c===40||c===41||c===92)o+="\\"+s.charAt(i);else if(c<32||c>126)o+="\\"+("00"+c.toString(8)).slice(-3);else o+=s.charAt(i)}
+  return o+")";
+}
+function pdfWrap(s,size,bold,maxW,off){
+  var lines=[],cur="",curW=0,sp=pw(" ",bold)*size;
+  function lim(){return lines.length===0?maxW-(off||0):maxW}
+  s.split(" ").forEach(function(wd){
+    if(wd==="")return;
+    var w=pw(wd,bold)*size;
+    if(cur!==""&&curW+sp+w<=lim()){cur+=" "+wd;curW+=sp+w;return}
+    if(cur!==""){lines.push(cur);cur="";curW=0}
+    while(w>lim()&&wd.length>1){
+      var k=wd.length;while(k>1&&pw(wd.slice(0,k),bold)*size>lim())k--;
+      lines.push(wd.slice(0,k));wd=wd.slice(k);w=pw(wd,bold)*size;
+    }
+    cur=wd;curW=w;
+  });
+  if(cur!==""||!lines.length)lines.push(cur);
+  return lines;
+}
+function pdfItems(text,mt,withImg){
+  var L=text.split("\n"),items=[],cur=-1;
+  L.forEach(function(raw,idx){
+    var ln=pdfClean(raw);
+    if(idx===0){items.push({k:"title",s:ln});return}
+    if(ln===""){items.push({k:"gap",n:7});return}
+    var m=/^Recording (\d+): /.exec(ln);
+    if(m){cur=+m[1]-1;items.push({k:"h",s:ln});return}
+    if(/^\s/.test(ln)){items.push({k:"p",s:ln.replace(/^\s+/,""),ind:14});return}
+    if(/:$/.test(ln)){items.push({k:"sub",s:ln});return}
+    var kv=/^([A-Za-z0-9][A-Za-z0-9 \-]{0,38}): (.+)$/.exec(ln);
+    if(kv){
+      items.push({k:"kv",l:kv[1]+":",s:kv[2]});
+      if(withImg&&cur>=0&&kv[1]==="Measurements"&&mt[cur]&&pdfImg[mt[cur].name])items.push({k:"img",im:pdfImg[mt[cur].name]});
+      return;
+    }
+    items.push({k:"p",s:ln,ind:0});
+  });
+  return items;
+}
+function pdfLayout(items,sid){
+  var W=595.28,H=841.89,M=50,CW=W-2*M,LEAD=13.5,pages=[],pg=null,y=0,imgIds=[];
+  function newPage(){pg={ops:[],imgs:[]};pages.push(pg);y=H-M-6}
+  function need(h){if(!pg||y-h<M+14)newPage()}
+  function txt(x,yy,s,size,bold,gray){pg.ops.push((gray||"0")+" g BT /"+(bold?"F2":"F1")+" "+size+" Tf "+x.toFixed(2)+" "+yy.toFixed(2)+" Td "+pdfStr(s)+" Tj ET")}
+  newPage();
+  items.forEach(function(it){
+    if(it.k==="title"){need(40);y-=18;txt(M,y,it.s,20,true);y-=14}
+    else if(it.k==="gap"){y-=it.n}
+    else if(it.k==="h"){
+      need(60);y-=8;
+      pg.ops.push("0.75 G 0.6 w "+M+" "+(y+10).toFixed(2)+" m "+(W-M)+" "+(y+10).toFixed(2)+" l S");
+      y-=6;txt(M,y,it.s,12.5,true);y-=3;
+    }
+    else if(it.k==="sub"){need(40);y-=LEAD+3;txt(M,y,it.s,10.5,true)}
+    else if(it.k==="kv"){
+      var lw=pw(it.l,true)*10+4,ls=pdfWrap(it.s,10,false,CW,lw);
+      need(LEAD*Math.min(ls.length,3)+2);
+      y-=LEAD;txt(M,y,it.l,10,true);
+      ls.forEach(function(l,i){
+        if(i>0){need(LEAD+2);y-=LEAD}
+        txt(i===0?M+lw:M,y,l,10,false);
+      });
+    }
+    else if(it.k==="p"){
+      var ls2=pdfWrap(it.s,10,false,CW-(it.ind||0),0);
+      need(LEAD*Math.min(ls2.length,2)+2);
+      ls2.forEach(function(l){need(LEAD+2);y-=LEAD;txt(M+(it.ind||0),y,l,10,false)});
+    }
+    else if(it.k==="img"){
+      var iw=CW,ih=Math.round(it.im.h*iw/it.im.w);
+      if(ih>130){ih=130;iw=Math.round(it.im.w*ih/it.im.h)}
+      need(ih+16);y-=ih+8;
+      var id=imgIds.indexOf(it.im);if(id<0){imgIds.push(it.im);id=imgIds.length-1}
+      if(pg.imgs.indexOf(id)<0)pg.imgs.push(id);
+      pg.ops.push("q "+iw+" 0 0 "+ih+" "+M+" "+y.toFixed(2)+" cm /Im"+id+" Do Q");
+      y-=4;
+    }
+  });
+  pages.forEach(function(p,i){
+    p.ops.push("0.4 g BT /F1 8 Tf "+M+" 30 Td "+pdfStr("Student ID "+sid+", Speaking Practice Studio, page "+(i+1)+" of "+pages.length)+" Tj ET");
+  });
+  return {pages:pages,imgs:imgIds,W:W,H:H};
+}
+function pdfBuild(lay,title){
+  var objs=[],nI=lay.imgs.length;
+  function sb(s){var a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i)&255;return a}
+  objs.push(["<< /Type /Catalog /Pages 2 0 R >>"]);
+  var kids=[];for(var i=0;i<lay.pages.length;i++)kids.push((6+nI+2*i)+" 0 R");
+  objs.push(["<< /Type /Pages /Count "+lay.pages.length+" /Kids ["+kids.join(" ")+"] >>"]);
+  objs.push(["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]);
+  objs.push(["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"]);
+  objs.push(["<< /Title "+pdfStr(pdfClean(title))+" /Producer (Speaking Practice Studio) >>"]);
+  lay.imgs.forEach(function(im){
+    objs.push(["<< /Type /XObject /Subtype /Image /Width "+im.w+" /Height "+im.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+im.bytes.length+" >>\nstream\n",im.bytes,"\nendstream"]);
+  });
+  lay.pages.forEach(function(p,i){
+    var xo=p.imgs.map(function(id){return "/Im"+id+" "+(6+id)+" 0 R"}).join(" ");
+    objs.push(["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+lay.W+" "+lay.H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>"+(xo?" /XObject << "+xo+" >>":"")+" >> /Contents "+(6+nI+2*i+1)+" 0 R >>"]);
+    var s=p.ops.join("\n");
+    objs.push(["<< /Length "+s.length+" >>\nstream\n",s,"\nendstream"]);
+  });
+  var chunks=[],pos=0,offs=[];
+  function put(x){var b=(typeof x==="string")?sb(x):x;chunks.push(b);pos+=b.length}
+  put("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  objs.forEach(function(parts,i){offs.push(pos);put((i+1)+" 0 obj\n");parts.forEach(put);put("\nendobj\n")});
+  var xr=pos;
+  put("xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n");
+  offs.forEach(function(o){put(("0000000000"+o).slice(-10)+" 00000 n \n")});
+  put("trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R /Info 5 0 R >>\nstartxref\n"+xr+"\n%%EOF\n");
+  var out=new Uint8Array(pos),at=0;
+  chunks.forEach(function(c){out.set(c,at);at+=c.length});
+  return out;
+}
+function pdfBytes(text,mt,withImg,sid){
+  var lay=pdfLayout(pdfItems(text,mt,withImg),sid);
+  return pdfBuild(lay,"Speaking practice report "+sid);
+}
+function pdfPrepImages(tks,done){
+  var i=0;
+  (function next(){
+    if(i>=tks.length){done();return}
+    var tk=tks[i++];
+    if(!tk.curve||pdfImg[tk.name]){next();return}
+    var im=new Image();
+    im.onload=function(){
+      try{
+        var sc=Math.min(1,900/im.width),w=Math.max(1,Math.round(im.width*sc)),h=Math.max(1,Math.round(im.height*sc));
+        var c=document.createElement("canvas");c.width=w;c.height=h;
+        var cx=c.getContext("2d");cx.fillStyle="#ffffff";cx.fillRect(0,0,w,h);cx.drawImage(im,0,0,w,h);
+        var u=c.toDataURL("image/jpeg",0.8),b=atob(u.split(",")[1]),a=new Uint8Array(b.length);
+        for(var k=0;k<b.length;k++)a[k]=b.charCodeAt(k);
+        pdfImg[tk.name]={w:w,h:h,bytes:a};
+      }catch(x){}
+      next();
+    };
+    im.onerror=function(){next()};
+    im.src=tk.curve;
+  })();
+}
+function pdfStamp(){
+  var d=new Date();function z(n){return (n<10?"0":"")+n}
+  return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+"_"+z(d.getHours())+z(d.getMinutes());
+}
+function pdfReport(){
+  if(pdfSt.busy)return;
+  var sid=sidVal(),msg=$("repmsg");
+  if(!sid){msg.textContent="Please type your student ID in the Student ID box first.";window.scrollTo(0,0);$("sid").focus();return}
+  var mt=mine();
+  if(!mt.length){msg.textContent="Record and rate a few lines first, then make your PDF report.";return}
+  pdfSt.busy=true;$("pdfrep").disabled=true;msg.textContent="Making your PDF report ...";
+  function fin(){pdfSt.busy=false;$("pdfrep").disabled=false}
+  var text=makeReport();
+  pdfPrepImages(mt,function(){
+    var bytes;
+    try{
+      bytes=pdfBytes(text,mt,true,sid);
+      if(bytes.length>7000000)bytes=pdfBytes(text,mt,false,sid);
+    }catch(x){msg.textContent="The PDF could not be made on this device. Use Show my report as text, then Copy.";fin();return}
+    var blob=new Blob([bytes],{type:"application/pdf"});
+    if(pdfSt.url){try{URL.revokeObjectURL(pdfSt.url)}catch(x){}}
+    pdfSt.url=URL.createObjectURL(blob);pdfSt.name=sid+"_report_"+pdfStamp()+".pdf";
+    $("pdfdl").classList.remove("hidden");
+    msg.textContent="Your PDF is ready. Sending it to your teacher ...";
+    var fr=new FileReader();
+    fr.onload=function(){
+      var b64=String(fr.result).split(",")[1]||"";
+      fetch(DRIVE_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({id:sid,name:pdfSt.name,data:b64})})
+        .then(function(r){return r.json()})
+        .then(function(j){
+          if(j&&j.ok)msg.textContent="Sent. Your teacher has received "+pdfSt.name+". You can also tap Download the PDF to keep a copy.";
+          else msg.textContent="Your PDF is ready but your teacher did not receive it ("+((j&&j.msg)||"unknown")+"). Tap Download the PDF and send the file yourself.";
+          fin();
+        })
+        .catch(function(){msg.textContent="Your PDF is ready but could not be sent. Check your internet, then press Make my report as PDF again, or tap Download the PDF and send the file yourself.";fin()});
+    };
+    fr.onerror=function(){msg.textContent="Your PDF is ready. Tap Download the PDF and send the file to your teacher.";fin()};
+    fr.readAsDataURL(blob);
+  });
+}
+$("pdfrep").onclick=pdfReport;
+$("pdfdl").onclick=function(){
+  if(!pdfSt.url)return;
+  var a=document.createElement("a");a.href=pdfSt.url;a.download=pdfSt.name;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+};
+/*PDF-END*/
 
 var recSt={on:false,rate:false,mr:null,stream:null,chunks:[],timer:null,wav:null,url:"",name:"",ext:"wav",saved:[],counts:{},samples:null,srDone:true,recDone:true};
 function sidVal(){return ($("sid").value||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,20)}
@@ -632,6 +836,7 @@ function histKey(){return "shadow_hist_"+(sidVal()||"none")}
 function refreshForId(){
   try{hideRec()}catch(x){}
   if($("vr"))$("vr").classList.add("hidden");
+  try{$("pdfdl").classList.add("hidden")}catch(x){}
   $("takemsg").textContent="";
   renderTakes();renderProgress();renderHist();
 }
@@ -651,7 +856,7 @@ function hideRec(){
 function setRecUi(on){
   recSt.on=on;
   var rb=$("rec"),tb=$("ratebtn");
-  rb.className="btn";rb.textContent="Record my voice";
+  rb.className="btn hidden";rb.textContent="Record my voice";
   tb.className="btn primary";tb.textContent="Record and rate my voice";
   if(on){
     var b=recSt.rate?tb:rb;
@@ -953,7 +1158,7 @@ function adviceFor(mod,pron){
   return out;
 }
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-function renderVoiceReport(pron,mod,overall,advice){
+function renderVoiceReport(pron,mod,overall,advice,partialMsg){
   var t=$("tiles");t.textContent="";
   function tile(label,val,band){var d=el("div","tile");d.appendChild(el("div","n",val==null?"n/a":String(val)+"%"));d.appendChild(el("div","l",label));if(band)d.appendChild(el("div","b",band));t.appendChild(d)}
   tile("Pronunciation",pron?pron.score:null,pron?bandOf(pron.score):"not measured");
@@ -961,7 +1166,10 @@ function renderVoiceReport(pron,mod,overall,advice){
   tile("Overall",overall,overall!=null?bandOf(overall):"");
   var parts=$("vrparts");parts.textContent="";
   var tips=$("vrtips");tips.textContent="";
-  if(mod&&mod.ok){
+  if(partialMsg){
+    $("cv").classList.add("hidden");$("cvnote").textContent="";$("moments").classList.add("hidden");
+    tips.appendChild(el("li",null,partialMsg));
+  }else if(mod&&mod.ok){
     $("cv").classList.remove("hidden");
     drawCurve(mod.draw);
     $("cvnote").textContent="Your pitch curve with seconds along the bottom. Shaded gaps are pauses. Numbered circles mark the moments listed below. "+(mod.checks.length?"Final tone expected: "+mod.checks[mod.checks.length-1].exp+", heard: "+mod.checks[mod.checks.length-1].act+".":"");
@@ -985,10 +1193,11 @@ function renderVoiceReport(pron,mod,overall,advice){
     $("cv").classList.add("hidden");$("cvnote").textContent="";$("moments").classList.add("hidden");
     tips.appendChild(el("li",null,mod&&mod.quiet?"The recording was very quiet. Move closer to the microphone and try again.":"I could not measure enough of your voice. Speak the whole line clearly, then pause."));
   }
-  if(pron){
-    if(pron.missed.length)tips.appendChild(el("li",null,"Practise these words: "+pron.missed.join(", ")+". Listen again, then say them slowly."));
+  if(partialMsg){
+  }else if(pron){
+    if(pron.missed.length)tips.appendChild(el("li",null,"Practise these stressed words: "+pron.missed.join(", ")+". Listen again, then say them slowly."));
     if(pron.conf!=null&&pron.conf<0.75)tips.appendChild(el("li",null,"Some words were recognised with low confidence. Open your mouth a little more and say each word clearly."));
-    if(!pron.missed.length&&(pron.conf==null||pron.conf>=0.75))tips.appendChild(el("li",null,"Every word was recognised. Your word clarity is good."));
+    if(!pron.missed.length&&(pron.conf==null||pron.conf>=0.75))tips.appendChild(el("li",null,pron.nMissedAll?"All your stressed words were recognised. Your word clarity is good.":"Every word was recognised. Your word clarity is good."));
   }else{
     tips.appendChild(el("li",null,"The word check did not run during this take. Use the Speak button once to check your words."));
   }
@@ -996,25 +1205,57 @@ function renderVoiceReport(pron,mod,overall,advice){
   $("vrnote").textContent="";
   $("vr").classList.remove("hidden");
 }
+function srCoverage(){
+  var a=words(unitText()),b=words((st.heardFinal+" "+st.heardPart).trim());
+  try{return a.length?align(a,b).hits/a.length:0}catch(x){return 0}
+}
 function srEnded(){
   if(!st.rating)return;
+  if(recSt.on){
+    if(recSt.srPending)return;
+    var heardNow=(st.heardFinal+" "+st.heardPart).trim(),tries=recSt.srTries||0;
+    var complete=srCoverage()>=0.85;
+    var silent=tries>0&&heardNow.length>0&&heardNow.length===recSt.srLastLen;
+    var nothing=tries>=2&&!heardNow.length;
+    if(complete||silent||nothing){recSt.srDone=true;setTimeout(stopRec,400);tryFinish();return}
+    if(tries<8){
+      recSt.srTries=tries+1;recSt.srPending=true;
+      st.heardFinal=heardNow;st.heardPart="";recSt.srLastLen=heardNow.length;
+      setTimeout(function(){
+        recSt.srPending=false;
+        if(!st.rating)return;
+        if(recSt.on){dict.start().catch(function(){recSt.srDone=true;tryFinish()})}
+        else{recSt.srDone=true;tryFinish()}
+      },250);
+      return;
+    }
+    recSt.srDone=true;tryFinish();return;
+  }
   recSt.srDone=true;
-  if(recSt.on)setTimeout(stopRec,400);
   tryFinish();
 }
 function tryFinish(){if(st.rating&&recSt.recDone&&recSt.srDone)finishRating()}
 function finishRating(){
   st.rating=false;recSt.rate=false;
-  var spoken=(st.heardFinal+" "+st.heardPart).trim(),a=words(unitText()),pron=null;
+  var spoken=(st.heardFinal+" "+st.heardPart).trim(),a=words(unitText()),pron=null,partialMsg="";
   $("heard").textContent=spoken||("(nothing was heard) "+srMsg(lastSR));
   if(dict&&spoken){
-    var b=words(spoken),r=align(a,b),pct=a.length?Math.round(100*r.hits/a.length):0;
-    renderTarget(r.okT);
-    var missed=a.filter(function(_,k){return !r.okT[k]});
-    pron={pct:pct,score:st.conf!=null?Math.round(0.8*pct+0.2*st.conf*100):pct,missed:missed,conf:st.conf};
+    var b=words(spoken);
+    if(a.length>=4&&b.length<0.5*a.length){
+      partialMsg="This take was not scored because the speech engine heard only "+b.length+" of "+a.length+" words. Please record the whole line again, in one go, without stopping in the middle.";
+      renderTarget(null);
+    }else{
+      var r=align(a,b),pct=a.length?Math.round(100*r.hits/a.length):0;
+      renderTarget(r.okT);
+      var stressed={};
+      annotate(unitText()).replace(/[\u2019]/g,"'").split(/\s+/).forEach(function(w){var c=w.replace(/[^A-Za-z']/g,"");if(c.length>1&&c===c.toUpperCase())stressed[c.toLowerCase()]=1});
+      var missedAll=a.filter(function(_,k){return !r.okT[k]}),seenW={};
+      var missed=missedAll.filter(function(w){if(!stressed[w]||seenW[w])return false;seenW[w]=1;return true});
+      pron={pct:pct,score:st.conf!=null?Math.round(0.8*pct+0.2*st.conf*100):pct,missed:missed,nMissedAll:missedAll.length,conf:st.conf};
+    }
   }
   var mod={ok:false},nStressR=0;
-  if(recSt.samples){
+  if(recSt.samples&&!partialMsg){
     var ann=annotate(unitText());
     var arrows=ann.match(/[↗↘]/g)||[];
     var nStress=ann.split(/\s+/).filter(function(w){var c=w.replace(/[^A-Za-z']/g,"");return c.length>1&&c===c.toUpperCase()}).length;nStressR=nStress;
@@ -1022,11 +1263,11 @@ function finishRating(){
   }
   var sc=[];if(pron)sc.push(pron.score);if(mod.ok)sc.push(mod.score);
   var overall=sc.length?Math.round(mean(sc)):null;
-  var advice=adviceFor(mod,pron);
-  renderVoiceReport(pron,mod,overall,advice);
+  var advice=partialMsg?["Next step: record this line again and say the whole line in one go. Speak at a steady pace and do not stop in the middle."]:adviceFor(mod,pron);
+  renderVoiceReport(pron,mod,overall,advice,partialMsg);
   var tk=recSt.take;
   if(tk&&tk.fresh){
-    tk.fresh=false;tk.pron=pron;tk.overall=overall;tk.advice=advice;
+    tk.fresh=false;tk.pron=pron;tk.overall=overall;tk.advice=advice;tk.partial=partialMsg;
     if(mod&&mod.ok){
       tk.mod={ok:true,score:mod.score,events:mod.events||[],tips:mod.tips||[]};
       var lc=mod.checks&&mod.checks.length?mod.checks[mod.checks.length-1]:null;
@@ -1036,7 +1277,7 @@ function finishRating(){
     tk.heard=$("heard").textContent||"";
     logProgress(tk);
     renderTakes();persistTake(tk);
-    $("vrnote").textContent="Your rating is saved under My saved recordings, further down this page.";
+    $("vrnote").textContent=partialMsg?"This take is saved under My saved recordings, further down this page, but it has no score.":"Your rating is saved under My saved recordings, further down this page.";
   }
   if(overall!=null)save(unitText(),pron?pron.pct:0,overall);
 }
@@ -1095,7 +1336,7 @@ $("ratebtn").onclick=function(){
   if(tts)tts.stop();
   hideRec();$("vr").classList.add("hidden");renderTarget(null);$("heard").textContent="";
   st.heardFinal="";st.heardPart="";st.conf=null;
-  st.rating=true;recSt.rate=true;recSt.samples=null;recSt.recDone=false;recSt.srDone=!dict;
+  st.rating=true;recSt.rate=true;recSt.samples=null;recSt.recDone=false;recSt.srDone=!dict;recSt.srTries=0;recSt.srPending=false;recSt.srLastLen=-1;
   if(dict){dict.start().catch(function(){recSt.srDone=true})}
   startStream(true);
 };
@@ -1178,11 +1419,14 @@ function renderTakes(){
         });
         d.appendChild(ol);
       }
-      if(tk.pron&&tk.pron.missed&&tk.pron.missed.length)d.appendChild(el("div","small","Words to practise: "+tk.pron.missed.join(", ")));
+      if(tk.pron&&tk.pron.missed&&tk.pron.missed.length)d.appendChild(el("div","small","Stressed words to practise: "+tk.pron.missed.join(", ")));
       var fb=[].concat((tk.mod&&tk.mod.tips)||[]);
       if(fb.length){d.appendChild(el("div","tkh2","Feedback"));var ul=el("ul","tkol");fb.forEach(function(x){ul.appendChild(el("li",null,x))});d.appendChild(ul)}
       if(tk.advice&&tk.advice.length){d.appendChild(el("div","tkh2","How to improve"));var ul2=el("ul","tkol");tk.advice.forEach(function(x){var li=el("li",null,x);li.style.fontWeight="600";ul2.appendChild(li)});d.appendChild(ul2)}
-    }else d.appendChild(el("div","small","No rating for this recording."));
+    }else{
+      if(tk.heard)d.appendChild(el("div","small","You said: "+tk.heard));
+      d.appendChild(el("div","small",tk.partial||"No rating for this recording."));
+    }
     box.appendChild(d);
   })(v[i],i);
 }
