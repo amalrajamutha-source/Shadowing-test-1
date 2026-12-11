@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Speaking Practice Studio</title>
+<meta name="claude:search" content="A speaking practice page for English learners and teachers. You listen to a model voice, repeat or shadow the line aloud, and see which words you matched. Lines can be shown with stressed content words in capitals and arrows for rising and falling tone. It includes lines for conference talks, literary discussion, Shakespeare and stress drills, plus a box for your own text. Also known as a pronunciation, read-aloud or listen and repeat trainer.">
+<style>
+:root{--bg:#faf6ee;--card:#fffdf8;--ink:#2a2622;--mute:#6f675d;--line:#e4dccd;--acc:#0f6b66;--acc2:#0b514d;--ok:#1d7a46;--okbg:#dff3e6;--miss:#b3261e;--missbg:#fbe3e0;--warn:#8a5a00;--warnbg:#fdf0d2}
+@media (prefers-color-scheme:dark){:root{--bg:#171512;--card:#211e1a;--ink:#f1ebe0;--mute:#a79f92;--line:#3a352e;--acc:#4fc3bb;--acc2:#8fe0d9;--ok:#7ee0a3;--okbg:#1e3a2a;--miss:#ff9c94;--missbg:#46211f;--warn:#f5c56b;--warnbg:#3d3118}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:720px;margin:0 auto;padding:18px 14px 60px}
+h1{font-size:1.5rem;margin:6px 0 2px;letter-spacing:.2px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:.95rem}
+.ui{font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+.note{font-family:-apple-system,"Segoe UI",Roboto,sans-serif;font-size:.85rem;background:var(--warnbg);color:var(--warn);border-radius:10px;padding:9px 12px;margin:0 0 12px}
+.hidden{display:none!important}
+</style>
+<div class="wrap">
+  <h1>Speaking Practice Studio</h1>
+  <p class="sub">Listen to the model voice, repeat it aloud, and see exactly which words you matched.</p>
+  <div id="capnote" class="note hidden"></div>
+  <div class="card" style="padding:12px 16px">
+    <label class="small" for="sid">Student ID given by your teacher</label>
+    <input id="sid" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="for example ENG-014" style="width:100%;font:1rem -apple-system,Segoe UI,Roboto,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px">
+  </div>
+
+<style>
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scroll-snap-type:x proximity}
+.tab{flex:0 0 auto;scroll-snap-align:start;font:600 .85rem -apple-system,"Segoe UI",Roboto,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.tab[aria-selected="true"]{color:#0b1f1e}}
+.modes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:2px 0 12px;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;font-size:.85rem;color:var(--mute)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);color:var(--ink);padding:7px 12px;font:inherit;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.seg button[aria-pressed="true"]{color:#0b1f1e}}
+.rate{display:flex;align-items:center;gap:8px}
+.rate input{width:110px;accent-color:var(--acc)}
+</style>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="modes">
+    <span>Practise by</span>
+    <div class="seg" id="unitseg">
+      <button data-u="line" aria-pressed="true">Whole line</button>
+      <button data-u="chunk" aria-pressed="false">Short chunks</button>
+    </div>
+    <span>View</span>
+    <div class="seg" id="viewseg">
+      <button data-v="marked" aria-pressed="true">Stress and tone</button>
+      <button data-v="plain" aria-pressed="false">Plain</button>
+    </div>
+    <label class="rate">Pace <input id="rate" type="range" min="0.7" max="1.3" step="0.05" value="0.95"><span id="ratev">0.95x</span></label>
+  </div>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.prog{font:.8rem -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute);margin-bottom:6px}
+.target{font-size:1.45rem;line-height:1.55;margin:4px 0 10px}
+.target span{padding:1px 3px;border-radius:5px;transition:background .2s}
+.target span.ok{background:var(--okbg);color:var(--ok)}
+.target span.miss{background:var(--missbg);color:var(--miss);text-decoration:underline wavy;text-decoration-thickness:1px}
+.tip{font:.88rem -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute);border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:6px 0 14px}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{font:600 .95rem -apple-system,"Segoe UI",Roboto,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 16px;cursor:pointer;min-height:46px}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.btn.primary{color:#0b1f1e}}
+.btn.rec{background:var(--miss);border-color:var(--miss);color:#fff}
+@media (prefers-color-scheme:dark){.btn.rec{color:#2b0a08}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.tab:focus-visible,.seg button:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.heard{font:.95rem -apple-system,"Segoe UI",Roboto,sans-serif;margin-top:14px;color:var(--mute)}
+.heard b{color:var(--ink);font-weight:600}
+.heard .t{font-family:Georgia,serif;font-style:italic;color:var(--ink);display:block;margin-top:2px;min-height:1.4em}
+.score{display:flex;align-items:baseline;gap:10px;margin-top:12px;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+.score .n{font-size:2rem;font-weight:700;color:var(--acc)}
+.score .m{color:var(--mute);font-size:.9rem}
+.extras{font:.85rem -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute);margin-top:4px}
+.arr{color:var(--acc);font-weight:700;margin:0 1px;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+.legend{font:.82rem/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px}
+.legend b{color:var(--ink)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--miss);margin-right:6px;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+</style>
+  <div class="card" id="practice">
+    <div class="prog" id="prog"></div>
+    <div class="legend" id="legend"><b>CAPITALS</b> are stressed content words. <b>lowercase</b> words are weak function words, so say them quickly and softly. <span class="arr">↗</span> means the voice rises. <span class="arr">↘</span> means the voice falls.</div>
+    <div class="target" id="target" aria-live="polite"></div>
+    <div class="tip" id="tip"></div>
+    <div class="btns">
+      <button class="btn primary" id="listen">Listen</button>
+      <button class="btn" id="mic">Speak</button>
+      <button class="btn" id="prev" aria-label="Previous">Back</button>
+      <button class="btn" id="next" aria-label="Next">Next</button>
+    </div>
+    <div class="btns" style="margin-top:10px"><button class="btn" id="rec">Record my voice</button></div>
+    <div id="recbox" class="hidden">
+      <audio id="player" controls style="width:100%;margin-top:10px"></audio>
+      <div class="btns" style="margin-top:8px"><button class="btn primary" id="saverec">Save recording</button><button class="btn hidden" id="sharerec">Share recording</button></div>
+      <p class="small" id="recmsg"></p>
+    </div>
+    <div class="heard"><b>You said</b><span class="t" id="heard"></span></div>
+    <div id="result" class="hidden">
+      <div class="score"><span class="n" id="pct"></span><span class="m" id="verdict"></span></div>
+      <div class="extras" id="extras"></div>
+    </div>
+  </div>
+
+<style>
+.how{font:.9rem/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
+.how ol{padding-left:20px;margin:6px 0}
+.how h2,.hist h2,.own h2{font-size:1rem;margin:0 0 6px;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.hist .row{display:flex;justify-content:space-between;gap:10px;font:.85rem -apple-system,"Segoe UI",Roboto,sans-serif;padding:6px 0;border-top:1px solid var(--line)}
+.hist .row span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.small{font:.8rem -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute)}
+</style>
+  <div class="card how">
+    <h2>How to practise</h2>
+    <ol>
+      <li>Press Listen and follow the words as you hear them.</li>
+      <li>Press Listen again and say the line aloud with the voice, quietly, one beat behind. This is shadowing.</li>
+      <li>Press Speak, say the line from memory in the same rhythm, then press the button again to stop. This is mimicry.</li>
+      <li>Green words matched what you said. Red words were missed or sounded different, so listen to them again.</li>
+      <li>Type your student ID at the top. Press Record my voice, say the line, press Stop, listen to yourself, then press Save recording or Share recording and send the file to your teacher.</li>
+    </ol>
+    <p class="small">Your browser&#39;s own speech service listens to your voice. This page does not record, upload or store your voice. The page checks which words were recognised. It cannot judge your stress and intonation, so use the tip under each line and your own ear for those.</p>
+  </div>
+
+  <div class="card own">
+    <h2>Practise your own text</h2>
+    <textarea id="own" placeholder="Paste a few sentences from a poem, a paper abstract or a lecture script."></textarea>
+    <div class="btns" style="margin-top:10px"><button class="btn" id="useown">Use my text</button></div>
+  </div>
+
+  <div class="card own">
+    <h2>Send your practice report</h2>
+    <p class="small">The report uses the student ID typed at the top of the page.</p>
+    <textarea id="report" readonly style="min-height:120px;font:.85rem/1.45 -apple-system,Segoe UI,Roboto,sans-serif"></textarea>
+    <div class="btns" style="margin-top:10px"><button class="btn primary" id="mkrep">Make my report</button><button class="btn" id="cprep">Copy</button><button class="btn hidden" id="shrep">Share</button></div>
+    <p class="small" id="repmsg"></p>
+  </div>
+
+  <div class="card hist">
+    <h2>Your recent attempts</h2>
+    <div id="hist"><span class="small">Nothing yet. Your best scores are saved on this device.</span></div>
+    <div class="btns" style="margin-top:10px"><button class="btn" id="clear">Clear history</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+var SETS=[
+{id:"talk",title:"Conference talk",lines:[
+ {t:"Good morning, everyone, and thank you for the kind introduction.",tip:"Let your voice fall on introduction. Keep the opening warm and unhurried."},
+ {t:"My paper examines how learners negotiate meaning when they work with artificial intelligence.",tip:"Stress examines, negotiate and meaning. Let how, when and they shrink."},
+ {t:"I will begin with the research gap, and then turn to the findings.",tip:"Pause briefly after gap. Rise slightly on gap, fall on findings."},
+ {t:"What this suggests is that feedback alone does not explain the change.",tip:"Push the stress onto alone and explain."},
+ {t:"Thank you for that question; let me answer it in two parts.",tip:"A short pause at the semicolon. Stress two and parts."},
+ {t:"To conclude, the data point towards a more cautious reading.",tip:"Stress conclude and cautious. Slow down on the last phrase."}]},
+{id:"lit",title:"Literary discussion",lines:[
+ {t:"The narrator withholds as much as she reveals, and that restraint shapes the entire story.",tip:"Balance withholds and reveals with equal weight, then pause at the comma."},
+ {t:"Read closely, the final image unsettles the calm tone of the opening.",tip:"Stress unsettles and calm. Let of the and the shrink to almost nothing."},
+ {t:"Historically situated, the text resists a purely biographical interpretation.",tip:"Take care with historically, situated and biographical. Count the syllables."},
+ {t:"The silence between the two characters speaks louder than their dialogue.",tip:"Stress silence and louder. Drop your voice on dialogue."},
+ {t:"Munro's ordinary details carry an extraordinary emotional weight.",tip:"Contrast ordinary with extraordinary by pitch, not only by volume."}]},
+{id:"bard",title:"Shakespeare",lines:[
+ {t:"All the world's a stage, and all the men and women merely players.",tip:"Feel the iambic beat: all the WORLD'S a STAGE. Do not rush the second half."},
+ {t:"To be, or not to be, that is the question.",tip:"Pause at each comma. Land the weight on be, not and question."},
+ {t:"The quality of mercy is not strained; it droppeth as the gentle rain from heaven.",tip:"Let the line flow downward like rain. Pause at the semicolon."},
+ {t:"Shall I compare thee to a summer's day? Thou art more lovely and more temperate.",tip:"Lift your pitch on day, then settle into the answer."}]},
+{id:"class",title:"Seminar language",lines:[
+ {t:"Turn to your partner and explain the argument in your own words.",tip:"Stress turn, partner, explain, argument and own words."},
+ {t:"Could you say a little more about what you mean by that?",tip:"Polite question: rise gently on that. Soften the whole sentence."},
+ {t:"Let us look at how the author builds tension in this paragraph.",tip:"Stress look, builds and tension."},
+ {t:"I would like you to compare the two readings and decide which is more convincing.",tip:"I would is often said as I'd. Keep a steady pace and stress compare and convincing."}]},
+{id:"drill",title:"Stress and rhythm drills",lines:[
+ {t:"Photograph, photographer, photographic.",tip:"The stress moves: PHOtograph, phoTOgrapher, photoGRAPHic."},
+ {t:"She sells seashells by the seashore.",tip:"Start slowly, then build speed without losing the s and sh contrast."},
+ {t:"I did not say he stole the money.",tip:"Repeat seven times, stressing a different word each time. Notice how the meaning shifts."},
+ {t:"The committee will record a record of the proceedings.",tip:"Verb: reCORD. Noun: REcord. Hear the shift."},
+ {t:"Though the weather was rough, the thorough researcher thought it through.",tip:"Watch the th sounds: though, thorough, thought, through."}]}
+];
+
+var $=function(id){return document.getElementById(id)};
+var FN={};
+("a an the i me my you your he him his she her it its we us our they them their thou thee thy art this that these those am is are was were be been being do does did have has had will would shall should can could may might must and or but if as so than though although while because of in on at by for with from to into onto about over under between through towards toward up out off there who whom whose which what how when where").split(" ").forEach(function(w){FN[w]=1});
+var AUX={};
+("am is are was were be been being do does did have has had will would shall should can could may might must").split(" ").forEach(function(w){AUX[w]=1});
+function annotate(text){
+  var toks=text.split(/\s+/),out=[],sentStart=true,first="";
+  toks.forEach(function(tk){
+    var m=tk.match(/^([^A-Za-z0-9']*)([A-Za-z0-9'’-]+)([\s\S]*)$/);
+    if(!m){out.push(tk);return}
+    var pre=m[1],core=m[2],post=m[3],lc=core.toLowerCase().replace(/’/g,"'");
+    if(sentStart){first=lc;sentStart=false}
+    var hasP=/[,;:.!?]/.test(post);
+    var strong=!FN[lc]||(hasP&&AUX[lc]);
+    var arrow="";
+    if(/[,;:]/.test(post))arrow="↗";
+    else if(/\?/.test(post))arrow=AUX[first]?"↗":"↘";
+    else if(/[.!]/.test(post))arrow="↘";
+    if(/[.!?]/.test(post))sentStart=true;
+    var w=lc==="i"?"I":(strong?core.toUpperCase():core.toLowerCase());
+    out.push(pre+w+arrow+post);
+  });
+  return out.join(" ");
+}
+var st={marks:true,set:0,line:0,chunk:0,unit:"line",custom:null,listening:false,heardFinal:"",heardPart:"",hadSpeech:false};
+var tts=null,dict=null;
+
+function words(s){return (s.toLowerCase().replace(/[’']/g,"'").match(/[a-z0-9']+/g)||[])}
+function curSet(){return st.custom||SETS[st.set]}
+function curLine(){return curSet().lines[st.line]}
+function chunksOf(text){
+  var parts=text.split(/(?<=[,;:?.])\s+/).filter(Boolean),out=[];
+  parts.forEach(function(p){
+    var w=p.split(/\s+/);
+    if(w.length>8){var h=Math.ceil(w.length/2);out.push(w.slice(0,h).join(" "));out.push(w.slice(h).join(" "))}
+    else out.push(p);
+  });
+  return out.length?out:[text];
+}
+function unitText(){
+  var t=curLine().t;
+  if(st.unit==="line")return t;
+  var c=chunksOf(t);
+  if(st.chunk>=c.length)st.chunk=c.length-1;
+  return c[st.chunk];
+}
+function unitCount(){return st.unit==="line"?1:chunksOf(curLine().t).length}
+
+function renderTabs(){
+  var el=$("tabs");el.textContent="";
+  var all=SETS.slice();
+  if(st.custom)all.push(st.custom);
+  all.forEach(function(s,i){
+    var b=document.createElement("button");
+    b.className="tab";b.setAttribute("role","tab");
+    var sel=st.custom?(s===st.custom):(i===st.set&&!st.custom);
+    b.setAttribute("aria-selected",sel?"true":"false");
+    b.textContent=s.title;
+    b.onclick=function(){
+      if(s===st.custom){st.custom=st.custom}else{st.custom=null;st.set=i}
+      st.line=0;st.chunk=0;renderAll();
+    };
+    el.appendChild(b);
+  });
+}
+function renderTarget(marks){
+  var el=$("target");el.textContent="";
+  $("legend").classList.toggle("hidden",!st.marks);
+  var text=st.marks?annotate(unitText()):unitText(),tokens=text.split(/(\s+)/),wi=0;
+  tokens.forEach(function(tk){
+    if(/^\s+$/.test(tk)||tk===""){el.appendChild(document.createTextNode(tk));return}
+    var sp=document.createElement("span");
+    tk.split(/([↗↘])/).forEach(function(part){
+      if(part==="↗"||part==="↘"){var a=document.createElement("span");a.className="arr";a.textContent=part;sp.appendChild(a)}
+      else if(part)sp.appendChild(document.createTextNode(part));
+    });
+    var has=words(tk).length>0;
+    if(has&&marks){sp.className=marks[wi]?"ok":"miss"}
+    if(has)wi+=words(tk).length;
+    el.appendChild(sp);
+  });
+}
+function renderAll(){
+  renderTabs();
+  var s=curSet(),n=unitCount();
+  var p="Line "+(st.line+1)+" of "+s.lines.length;
+  if(st.unit==="chunk")p+=", part "+(st.chunk+1)+" of "+n;
+  $("prog").textContent=p;
+  $("tip").textContent=curLine().tip||"";
+  $("tip").classList.toggle("hidden",!curLine().tip);
+  $("heard").textContent="";$("result").classList.add("hidden");
+  hideRec();
+  renderTarget(null);
+  renderHist();
+}
+
+function align(a,b){
+  var n=a.length,m=b.length,d=[],i,j;
+  for(i=0;i<=n;i++){d.push(new Array(m+1).fill(0))}
+  for(i=1;i<=n;i++)for(j=1;j<=m;j++){
+    d[i][j]=a[i-1]===b[j-1]?d[i-1][j-1]+1:Math.max(d[i-1][j],d[i][j-1]);
+  }
+  var okT=new Array(n).fill(false),okS=new Array(m).fill(false);
+  i=n;j=m;
+  while(i>0&&j>0){
+    if(a[i-1]===b[j-1]){okT[i-1]=true;okS[j-1]=true;i--;j--}
+    else if(d[i-1][j]>=d[i][j-1])i--;else j--;
+  }
+  return {okT:okT,okS:okS,hits:d[n][m]};
+}
+function score(){
+  var spoken=(st.heardFinal+" "+st.heardPart).trim();
+  $("heard").textContent=spoken||"(nothing was heard)";
+  if(!spoken){return}
+  var a=words(unitText()),b=words(spoken),r=align(a,b);
+  renderTarget(r.okT);
+  var pct=a.length?Math.round(100*r.hits/a.length):0;
+  $("pct").textContent=pct+"%";
+  var v=pct>=90?"Excellent match. Try the next one.":pct>=70?"Good. Listen again to the red words and repeat.":pct>=40?"Getting there. Use short chunks and slow the pace.":"Let us slow down. Listen, then try short chunks.";
+  $("verdict").textContent=v;
+  var extra=b.filter(function(_,k){return !r.okS[k]});
+  $("extras").textContent=extra.length?"Heard but not in the line: "+extra.join(", "):"";
+  $("result").classList.remove("hidden");
+  save(unitText(),pct);
+}
+
+function save(text,pct){
+  try{
+    var h=JSON.parse(localStorage.getItem("shadow_hist")||"{}");
+    var e=h[text]||{best:0,tries:0};
+    e.tries++;if(pct>e.best)e.best=pct;e.last=Date.now();
+    h[text]=e;localStorage.setItem("shadow_hist",JSON.stringify(h));
+  }catch(x){}
+  renderHist();
+}
+function renderHist(){
+  var el=$("hist");
+  try{
+    var h=JSON.parse(localStorage.getItem("shadow_hist")||"{}");
+    var keys=Object.keys(h).sort(function(a,b){return h[b].last-h[a].last}).slice(0,6);
+    if(!keys.length)return;
+    el.textContent="";
+    keys.forEach(function(k){
+      var r=document.createElement("div");r.className="row";
+      var a=document.createElement("span");a.textContent=k;
+      var b=document.createElement("span");b.textContent="best "+h[k].best+"% after "+h[k].tries+(h[k].tries===1?" try":" tries");
+      r.appendChild(a);r.appendChild(b);el.appendChild(r);
+    });
+  }catch(x){}
+}
+
+function speakModel(){
+  if(!tts)return;
+  var b=$("listen");b.disabled=true;b.textContent="Playing...";
+  var done=function(){b.disabled=false;b.textContent="Listen"};
+  tts.speak(unitText(),{rate:parseFloat($("rate").value),language:"en"}).then(done,done);
+}
+function micClick(){
+  if(!dict)return;
+  if(recSt&&recSt.on)return;
+  if(st.listening){
+    dict.stop().catch(function(){});
+    return;
+  }
+  if(tts)tts.stop();
+  st.heardFinal="";st.heardPart="";
+  $("heard").textContent="";$("result").classList.add("hidden");renderTarget(null);
+  dict.start().catch(function(e){
+    var c=e&&e.code;
+    $("heard").textContent=c==="not_granted"?"Microphone access was declined.":"Could not start. Please tap Speak again.";
+  });
+}
+function setListening(on){
+  st.listening=on;
+  var b=$("mic");
+  b.className="btn"+(on?" rec":"");
+  b.textContent="";
+  if(on){var d=document.createElement("span");d.className="dot";b.appendChild(d);b.appendChild(document.createTextNode("Stop"))}
+  else b.textContent="Speak";
+}
+function move(dir){
+  var n=unitCount();
+  if(st.unit==="chunk"){
+    var nc=st.chunk+dir;
+    if(nc>=0&&nc<n){st.chunk=nc;renderAll();return}
+  }
+  var nl=st.line+dir,L=curSet().lines.length;
+  if(nl<0||nl>=L)return;
+  st.line=nl;st.chunk=dir<0&&st.unit==="chunk"?chunksOf(curLine().t).length-1:0;
+  renderAll();
+}
+
+$("listen").onclick=speakModel;
+$("mic").onclick=micClick;
+$("next").onclick=function(){move(1)};
+$("prev").onclick=function(){move(-1)};
+$("rate").oninput=function(){$("ratev").textContent=parseFloat(this.value).toFixed(2)+"x"};
+Array.prototype.forEach.call(document.querySelectorAll("#unitseg button"),function(b){
+  b.onclick=function(){
+    st.unit=b.getAttribute("data-u");st.chunk=0;
+    Array.prototype.forEach.call(document.querySelectorAll("#unitseg button"),function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
+    renderAll();
+  };
+});
+Array.prototype.forEach.call(document.querySelectorAll("#viewseg button"),function(b){
+  b.onclick=function(){
+    st.marks=b.getAttribute("data-v")==="marked";
+    Array.prototype.forEach.call(document.querySelectorAll("#viewseg button"),function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
+    renderTarget(null);
+  };
+});
+$("useown").onclick=function(){
+  var v=$("own").value.trim();if(!v)return;
+  var sents=v.replace(/\s+/g," ").match(/[^.!?]+[.!?]*/g)||[v];
+  sents=sents.map(function(s){return s.trim()}).filter(function(s){return words(s).length>0}).slice(0,30);
+  st.custom={title:"My text",lines:sents.map(function(s){return {t:s,tip:""}})};
+  st.line=0;st.chunk=0;renderAll();window.scrollTo(0,0);
+};
+$("clear").onclick=function(){try{localStorage.removeItem("shadow_hist")}catch(x){}$("hist").innerHTML='<span class="small">Nothing yet. Your best scores are saved on this device.</span>'};
+
+renderAll();
+$("mic").disabled=true;$("listen").disabled=true;
+
+function note(msg){var n=$("capnote");n.textContent=msg;n.classList.remove("hidden")}
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var synth=window.speechSynthesis;
+var cbP=function(){},cbF=function(){},cbS=function(){};
+var rec=null;
+if(synth){
+  tts={
+    speak:function(text,o){
+      return new Promise(function(res){
+        synth.cancel();
+        var u=new SpeechSynthesisUtterance(text);
+        u.lang="en-GB";u.rate=(o&&o.rate)||1;
+        var vs=synth.getVoices(),v=vs.filter(function(x){return /^en[-_](GB|IN)/i.test(x.lang)})[0]||vs.filter(function(x){return /^en/i.test(x.lang)})[0];
+        if(v)u.voice=v;
+        u.onend=u.onerror=function(){res()};
+        synth.speak(u);
+      });
+    },
+    stop:function(){synth.cancel()},
+    onState:function(){}
+  };
+}
+if(SR){
+  dict={
+    start:function(){
+      return new Promise(function(res,rej){
+        try{
+          rec=new SR();rec.lang="en-GB";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+          rec.onstart=function(){cbS({state:"listening"});res()};
+          rec.onresult=function(e){
+            var fin="",part="";
+            for(var k=e.resultIndex;k<e.results.length;k++){
+              var r=e.results[k];
+              if(r.isFinal)fin+=" "+r[0].transcript;else part+=" "+r[0].transcript;
+            }
+            if(fin.trim())cbF({text:fin.trim()});
+            cbP({text:part.trim()});
+          };
+          rec.onerror=function(e){
+            if(e.error==="not-allowed"||e.error==="service-not-allowed"){rej({code:"not_granted"})}
+            cbS({state:"idle"});
+          };
+          rec.onend=function(){cbS({state:"idle"})};
+          rec.start();
+        }catch(x){rej({code:"failed"})}
+      });
+    },
+    stop:function(){return new Promise(function(res){try{rec&&rec.stop()}catch(x){}res()})},
+    onPartial:function(f){cbP=f},onFinal:function(f){cbF=f},onState:function(f){cbS=f}
+  };
+}
+$("listen").disabled=!tts;$("mic").disabled=!dict;
+if(dict){
+  dict.onPartial(function(e){st.heardPart=e.text||"";$("heard").textContent=(st.heardFinal+" "+st.heardPart).trim()});
+  dict.onFinal(function(e){st.heardFinal=(st.heardFinal+" "+(e.text||"")).trim();st.heardPart="";$("heard").textContent=st.heardFinal});
+  dict.onState(function(e){
+    if(e.state==="listening"){setListening(true)}
+    else if(e.state==="idle"&&st.listening){setListening(false);score()}
+    else if(e.state==="idle"){setListening(false)}
+  });
+}
+if(!tts||!dict){note("This browser cannot use the voice features. Please open the link in Google Chrome. If you opened it inside Telegram or WhatsApp, tap the menu and choose Open in browser.")}
+
+function makeReport(){
+  var name=sidVal()||"(ID not entered)";
+  var lines=[];
+  try{
+    var h=JSON.parse(localStorage.getItem("shadow_hist")||"{}");
+    Object.keys(h).sort(function(a,b){return h[b].last-h[a].last}).slice(0,30).forEach(function(k,n){
+      lines.push((n+1)+". "+k+" - best "+h[k].best+"% after "+h[k].tries+(h[k].tries===1?" try":" tries"));
+    });
+  }catch(x){}
+  var d=new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+  var out="Speaking practice report\nStudent ID: "+name+"\nDate: "+d+"\nLines practised: "+lines.length+"\nRecordings saved or shared this session: "+(recSt&&recSt.saved.length?recSt.saved.join(", "):"none")+"\n\n"+(lines.length?lines.join("\n"):"No attempts saved on this device yet.");
+  $("report").value=out;
+  $("repmsg").textContent=lines.length?"Check the report, then tap Copy or Share and send it to your teacher.":"Practise a few lines first, then make your report.";
+  return out;
+}
+$("mkrep").onclick=makeReport;
+$("cprep").onclick=function(){
+  var t=$("report").value||makeReport();
+  var ok=function(){$("repmsg").textContent="Copied. Now paste it in your message to your teacher."};
+  var fb=function(){$("report").focus();$("report").select();try{document.execCommand("copy");ok()}catch(x){$("repmsg").textContent="Press and hold the text, choose Select all, then Copy."}};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fb)}else fb();
+};
+if(navigator.share){
+  $("shrep").classList.remove("hidden");
+  $("shrep").onclick=function(){var t=$("report").value||makeReport();navigator.share({title:"Speaking practice report",text:t}).catch(function(){})};
+}
+
+var recSt={on:false,mr:null,stream:null,chunks:[],timer:null,wav:null,url:"",name:"",saved:[],counts:{}};
+function sidVal(){return ($("sid").value||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,20)}
+try{var ss=localStorage.getItem("shadow_sid");if(ss)$("sid").value=ss}catch(x){}
+$("sid").oninput=function(){var v=sidVal();if(this.value!==v)this.value=v;try{localStorage.setItem("shadow_sid",v)}catch(x){}};
+function unitKey(){
+  return (st.custom?"my":curSet().id)+"-L"+(st.line+1)+(st.unit==="chunk"?"-p"+(st.chunk+1):"");
+}
+function hideRec(){
+  if(typeof recSt==="undefined"||!recSt||recSt.on)return;
+  $("recbox").classList.add("hidden");
+  $("player").removeAttribute("src");
+  if(recSt.url){URL.revokeObjectURL(recSt.url);recSt.url=""}
+  recSt.wav=null;$("recmsg").textContent="";
+}
+function setRecUi(on){
+  recSt.on=on;
+  var b=$("rec");b.textContent="";b.className="btn"+(on?" rec":"");
+  if(on){var d=document.createElement("span");d.className="dot";b.appendChild(d);b.appendChild(document.createTextNode("Stop recording"))}
+  else b.textContent="Record my voice";
+  ["listen","mic","next","prev"].forEach(function(id){$(id).disabled=on||(id==="listen"&&!tts)||(id==="mic"&&!dict)});
+}
+function wavFromBuffer(buf){
+  var sr=buf.sampleRate,ch=buf.numberOfChannels,n=buf.length,mono=new Float32Array(n),c,i;
+  for(c=0;c<ch;c++){var d=buf.getChannelData(c);for(i=0;i<n;i++)mono[i]+=d[i]/ch}
+  var out=16000,ratio=sr/out,len=Math.floor(n/ratio),pcm=new Int16Array(len);
+  for(i=0;i<len;i++){var p=i*ratio,i0=Math.floor(p),i1=Math.min(i0+1,n-1),f=p-i0,v=mono[i0]*(1-f)+mono[i1]*f;v=Math.max(-1,Math.min(1,v));pcm[i]=v<0?v*32768:v*32767}
+  var ab=new ArrayBuffer(44+len*2),dv=new DataView(ab);
+  function ws(o,t){for(var k=0;k<t.length;k++)dv.setUint8(o+k,t.charCodeAt(k))}
+  ws(0,"RIFF");dv.setUint32(4,36+len*2,true);ws(8,"WAVE");ws(12,"fmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,out,true);dv.setUint32(28,out*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ws(36,"data");dv.setUint32(40,len*2,true);
+  for(i=0;i<len;i++)dv.setInt16(44+i*2,pcm[i],true);
+  return new Blob([ab],{type:"audio/wav"});
+}
+function decode(ab){
+  return new Promise(function(res,rej){
+    var AC=window.AudioContext||window.webkitAudioContext,ctx=new AC();
+    var p=ctx.decodeAudioData(ab,res,rej);
+    if(p&&p.then)p.then(res,rej);
+  });
+}
+function showClip(blob,ext){
+  if(recSt.url)URL.revokeObjectURL(recSt.url);
+  var key=unitKey();recSt.counts[key]=(recSt.counts[key]||0)+1;
+  recSt.wav=blob;recSt.ext=ext;
+  recSt.name=(sidVal()||"NOID")+"_"+key+"_t"+recSt.counts[key]+"."+ext;
+  recSt.url=URL.createObjectURL(blob);
+  $("player").src=recSt.url;
+  $("recbox").classList.remove("hidden");
+  $("recmsg").textContent="File name: "+recSt.name+". Listen first. If you are happy, press Save or Share.";
+  var canShare=false;
+  try{var f=new File([blob],recSt.name,{type:blob.type});canShare=!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(x){}
+  $("sharerec").classList.toggle("hidden",!canShare);
+}
+function stopRec(){
+  clearTimeout(recSt.timer);
+  try{if(recSt.mr&&recSt.mr.state!=="inactive")recSt.mr.stop()}catch(x){}
+}
+$("rec").onclick=function(){
+  if(recSt.on){stopRec();return}
+  if(!sidVal()){$("recmsg").textContent="";$("recbox").classList.remove("hidden");$("recmsg").textContent="Please type your student ID at the top of the page first.";window.scrollTo(0,0);$("sid").focus();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){note("This browser cannot record. Please open the link in Google Chrome.");return}
+  if(tts)tts.stop();
+  hideRec();
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    recSt.stream=stream;recSt.chunks=[];
+    var mr=new MediaRecorder(stream);recSt.mr=mr;
+    mr.ondataavailable=function(e){if(e.data&&e.data.size)recSt.chunks.push(e.data)};
+    mr.onstop=function(){
+      stream.getTracks().forEach(function(t){t.stop()});
+      setRecUi(false);
+      var raw=new Blob(recSt.chunks,{type:mr.mimeType||"audio/webm"});
+      var ext=/mp4|aac/.test(raw.type)?"m4a":/ogg/.test(raw.type)?"ogg":"webm";
+      raw.arrayBuffer().then(decode).then(function(buf){showClip(wavFromBuffer(buf),"wav")}).catch(function(){showClip(raw,ext)});
+    };
+    mr.start();setRecUi(true);
+    $("recbox").classList.add("hidden");
+    recSt.timer=setTimeout(stopRec,60000);
+  }).catch(function(){
+    $("recbox").classList.remove("hidden");
+    $("recmsg").textContent="The microphone was blocked. Allow microphone access for this page and try again.";
+  });
+};
+function markSaved(){if(recSt.saved.indexOf(recSt.name)<0)recSt.saved.push(recSt.name)}
+$("saverec").onclick=function(){
+  if(!recSt.wav)return;
+  var a=document.createElement("a");a.href=recSt.url;a.download=recSt.name;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  markSaved();$("recmsg").textContent="Saved as "+recSt.name+". Find it in your Downloads, then send it to your teacher.";
+};
+$("sharerec").onclick=function(){
+  if(!recSt.wav)return;
+  var f=new File([recSt.wav],recSt.name,{type:recSt.wav.type});
+  navigator.share({files:[f],title:recSt.name}).then(function(){markSaved()}).catch(function(){});
+};
+})();
+</script>
+</body>
+</html>
