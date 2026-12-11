@@ -64,6 +64,8 @@ h1{font-size:1.5rem;margin:6px 0 2px;letter-spacing:.2px}
   <div class="card" style="padding:12px 16px">
     <label class="small" for="sid">Student ID given by your teacher</label>
     <input id="sid" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="for example ENG-014" style="width:100%;font:1rem -apple-system,Segoe UI,Roboto,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px">
+    <button class="btn" id="clearid" type="button" style="margin-top:8px">Not you? Clear ID</button>
+    <p class="small" style="margin:6px 0 0">Your recordings, ratings and progress are saved on this device under your ID. On a shared computer, press Clear ID when you finish.</p>
   </div>
 
 <style>
@@ -212,9 +214,9 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
 
   <div class="card own" id="takescard">
     <h2>My saved recordings</h2>
-    <p class="small">Every time you press Record and rate my voice, the recording, its scores, pitch picture, moments to practise and advice are kept here and the recording is sent to your teacher automatically. If a recording shows an error, press Send to my teacher under it. Recordings stay saved on this phone or computer, even if you close or refresh the page, until you delete them. They are not shared between devices.</p>
+    <p class="small">Every time you press Record and rate my voice, the recording, its scores, pitch picture, moments to practise and advice are kept here and the recording is sent to your teacher automatically. If a recording shows an error, press Send to my teacher under it. Recordings stay saved on this phone or computer under your student ID, even if you close or refresh the page, until you delete them. They are not shared between devices, and a link to this page never carries anyone's recordings.</p>
     <div id="takelist"></div>
-    <div class="btns" style="margin-top:10px"><button class="btn primary hidden" id="sendall">Send all to my teacher</button><button class="btn" id="deltakes">Delete recordings from this device</button></div>
+    <div class="btns" style="margin-top:10px"><button class="btn primary hidden" id="sendall">Send all to my teacher</button><button class="btn" id="deltakes">Delete my recordings from this device</button></div>
     <p class="small" id="takemsg"></p>
   </div>
 
@@ -238,7 +240,7 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
     <div id="hist"><span class="small">Nothing yet. Your best scores are saved on this device.</span></div>
     <div class="btns" style="margin-top:10px"><button class="btn" id="clear">Clear history</button></div>
   </div>
-  <p class="small" style="text-align:center">Page version: 11 Dec 2026, guidance first, practice sets reordered with descriptions</p>
+  <p class="small" style="text-align:center">Page version: 11 Dec 2026, records kept separately for each student ID</p>
 </div>
 
 <script>
@@ -405,19 +407,19 @@ function score(){
 
 function save(text,pct,vr){
   try{
-    var h=JSON.parse(localStorage.getItem("shadow_hist")||"{}");
+    var h=JSON.parse(localStorage.getItem(histKey())||"{}");
     var e=h[text]||{best:0,tries:0};
     e.tries++;if(pct>e.best)e.best=pct;if(vr!=null&&vr>(e.vr||0))e.vr=vr;e.last=Date.now();
-    h[text]=e;localStorage.setItem("shadow_hist",JSON.stringify(h));
+    h[text]=e;localStorage.setItem(histKey(),JSON.stringify(h));
   }catch(x){}
   renderHist();
 }
 function renderHist(){
   var el=$("hist");
   try{
-    var h=JSON.parse(localStorage.getItem("shadow_hist")||"{}");
+    var h=JSON.parse(localStorage.getItem(histKey())||"{}");
     var keys=Object.keys(h).sort(function(a,b){return h[b].last-h[a].last}).slice(0,6);
-    if(!keys.length)return;
+    if(!keys.length){el.innerHTML='<span class="small">Nothing yet under this ID. Your best scores are saved on this device.</span>';return}
     el.textContent="";
     keys.forEach(function(k){
       var r=document.createElement("div");r.className="row";
@@ -488,7 +490,7 @@ Array.prototype.forEach.call(document.querySelectorAll("#viewseg button"),functi
     renderTarget(null);
   };
 });
-$("clear").onclick=function(){try{localStorage.removeItem("shadow_hist")}catch(x){}$("hist").innerHTML='<span class="small">Nothing yet. Your best scores are saved on this device.</span>'};
+$("clear").onclick=function(){try{localStorage.removeItem(histKey())}catch(x){}$("hist").innerHTML='<span class="small">Nothing yet. Your best scores are saved on this device.</span>'};
 
 renderAll();
 $("mic").disabled=true;$("listen").disabled=true;
@@ -575,9 +577,10 @@ function makeReport(){
   var name=sidVal()||"(ID not entered)";
   var d=new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
   var out=["Speaking practice report","Student ID: "+name,"Date: "+d];
-  var nSent=takes.filter(function(t){return t.sent}).length;
-  out.push("Recordings saved on this device: "+takes.length+" (sent to teacher: "+nSent+")","");
-  takes.forEach(function(tk,i){
+  var mt=mine();
+  var nSent=mt.filter(function(t){return t.sent}).length;
+  out.push("Recordings saved on this device: "+mt.length+" (sent to teacher: "+nSent+")","");
+  mt.forEach(function(tk,i){
     out.push("Recording "+(i+1)+": "+tk.key+", take "+tk.take);
     out.push("File: "+tk.name+" ("+(tk.sent?"sent to teacher":(tk.saved?"saved on this phone":"not sent yet"))+")");
     out.push("Line: "+tk.text);
@@ -598,7 +601,7 @@ function makeReport(){
   out=out.concat(progText());
   var lines=[];
   try{
-    var h=JSON.parse(localStorage.getItem("shadow_hist")||"{}");
+    var h=JSON.parse(localStorage.getItem(histKey())||"{}");
     Object.keys(h).sort(function(a,b){return h[b].last-h[a].last}).slice(0,15).forEach(function(k,n){
       lines.push((n+1)+". "+k+" - best "+h[k].best+"% after "+h[k].tries+(h[k].tries===1?" try":" tries")+(h[k].vr?", overall rating best "+h[k].vr+"%":""));
     });
@@ -606,7 +609,7 @@ function makeReport(){
   if(lines.length){out.push("Practice history on this device:");out=out.concat(lines)}
   var text=out.join("\n");
   $("report").value=text;
-  $("repmsg").textContent=(takes.length||lines.length)?"Check the report, then tap Copy or Share and send it to your teacher.":"Practise a few lines first, then make your report.";
+  $("repmsg").textContent=(mt.length||lines.length)?"Check the report, then tap Copy or Share and send it to your teacher.":"Practise a few lines first, then make your report.";
   return text;
 }
 $("mkrep").onclick=makeReport;
@@ -623,8 +626,19 @@ if(navigator.share){
 
 var recSt={on:false,rate:false,mr:null,stream:null,chunks:[],timer:null,wav:null,url:"",name:"",ext:"wav",saved:[],counts:{},samples:null,srDone:true,recDone:true};
 function sidVal(){return ($("sid").value||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,20)}
-try{var ss=localStorage.getItem("shadow_sid");if(ss)$("sid").value=ss}catch(x){}
-$("sid").oninput=function(){var v=sidVal();if(this.value!==v)this.value=v;try{localStorage.setItem("shadow_sid",v)}catch(x){}};
+function sidOf(t){return t.sid||String(t.name||"").split("_")[0]}
+function mine(){var id=sidVal();return id?takes.filter(function(t){return sidOf(t)===id}):[]}
+function histKey(){return "shadow_hist_"+(sidVal()||"none")}
+function refreshForId(){
+  try{hideRec()}catch(x){}
+  if($("vr"))$("vr").classList.add("hidden");
+  $("takemsg").textContent="";
+  renderTakes();renderProgress();renderHist();
+}
+try{localStorage.removeItem("shadow_sid")}catch(x){}
+try{var ss=sessionStorage.getItem("shadow_sid");if(ss)$("sid").value=ss}catch(x){}
+$("sid").oninput=function(){var v=sidVal();if(this.value!==v)this.value=v;try{sessionStorage.setItem("shadow_sid",v)}catch(x){}refreshForId()};
+$("clearid").onclick=function(){$("sid").value="";try{sessionStorage.removeItem("shadow_sid")}catch(x){}refreshForId()};
 function unitKey(){
   return (st.custom?"my":curSet().id)+"-L"+(st.line+1)+(st.unit==="chunk"?"-p"+(st.chunk+1):"");
 }
@@ -671,11 +685,11 @@ function decode(ab){
 }
 var takes=[];
 function showClip(blob,ext){
-  var key=unitKey();recSt.counts[key]=(recSt.counts[key]||0)+1;
+  var key=unitKey(),ck=(sidVal()||"NOID")+"~"+key;recSt.counts[ck]=(recSt.counts[ck]||0)+1;
   recSt.wav=blob;recSt.ext=ext;
-  recSt.name=(sidVal()||"NOID")+"_"+key+"_t"+recSt.counts[key]+"."+ext;
+  recSt.name=(sidVal()||"NOID")+"_"+key+"_t"+recSt.counts[ck]+"."+ext;
   recSt.url=URL.createObjectURL(blob);
-  var tk={key:key,text:unitText(),name:recSt.name,ext:ext,blob:blob,url:recSt.url,take:recSt.counts[key],sent:false,sending:false,saved:false,pron:null,mod:null,overall:null,advice:[],meas:"",msg:"",fresh:true};
+  var tk={key:key,text:unitText(),name:recSt.name,ext:ext,blob:blob,url:recSt.url,take:recSt.counts[ck],sid:sidVal(),sent:false,sending:false,saved:false,pron:null,mod:null,overall:null,advice:[],meas:"",msg:"",fresh:true};
   recSt.take=tk;takes.push(tk);renderTakes();persistTake(tk);
   if(ext==="wav"&&sidVal())setTimeout(function(){sendTake(tk)},50);
   $("player").src=recSt.url;
@@ -1125,20 +1139,22 @@ function sendTake(tk,after){
 }
 $("sendrec").onclick=function(){if(recSt.take)sendTake(recSt.take)};
 $("sendall").onclick=function(){
-  var todo=takes.filter(function(t){return !t.sent&&!t.sending});
+  var todo=mine().filter(function(t){return !t.sent&&!t.sending});
   if(!todo.length){$("takemsg").textContent="Everything has already been sent.";return}
   $("takemsg").textContent="Sending "+todo.length+(todo.length===1?" recording":" recordings")+" ...";
   var i=0;
   (function next(){
-    if(i>=todo.length){var left=takes.filter(function(t){return !t.sent}).length;$("takemsg").textContent=left?left+" could not be sent. Read the message under each one.":"All recordings sent to your teacher.";return}
+    if(i>=todo.length){var left=mine().filter(function(t){return !t.sent}).length;$("takemsg").textContent=left?left+" could not be sent. Read the message under each one.":"All recordings sent to your teacher.";return}
     sendTake(todo[i++],next);
   })();
 };
 function renderTakes(){
   var box=$("takelist");if(!box)return;box.textContent="";
-  if(!takes.length){box.appendChild(el("p","small","Nothing recorded yet. Press Record and rate my voice on each line you practise."));$("sendall").classList.add("hidden");return}
+  var v=mine();
+  if(!sidVal()){box.appendChild(el("p","small","Type your student ID in the Student ID box to see your saved recordings."));$("sendall").classList.add("hidden");return}
+  if(!v.length){box.appendChild(el("p","small","Nothing recorded yet under this ID. Press Record and rate my voice on each line you practise."));$("sendall").classList.add("hidden");return}
   $("sendall").classList.remove("hidden");
-  for(var i=takes.length-1;i>=0;i--)(function(tk,i){
+  for(var i=v.length-1;i>=0;i--)(function(tk,i){
     var d=el("div","take");
     d.appendChild(el("div","tkh",(i+1)+". "+tk.name));
     d.appendChild(el("div","small",tk.text));
@@ -1168,7 +1184,7 @@ function renderTakes(){
       if(tk.advice&&tk.advice.length){d.appendChild(el("div","tkh2","How to improve"));var ul2=el("ul","tkol");tk.advice.forEach(function(x){var li=el("li",null,x);li.style.fontWeight="600";ul2.appendChild(li)});d.appendChild(ul2)}
     }else d.appendChild(el("div","small","No rating for this recording."));
     box.appendChild(d);
-  })(takes[i],i);
+  })(v[i],i);
 }
 renderTakes();
 var tdb=null;
@@ -1188,7 +1204,7 @@ function persistTake(tk){
     if(!db)return;
     try{
       var o={};
-      ["id","key","text","name","ext","blob","take","sent","saved","pron","mod","overall","advice","meas","msg","curve","heard"].forEach(function(k){o[k]=tk[k]});
+      ["id","sid","key","text","name","ext","blob","take","sent","saved","pron","mod","overall","advice","meas","msg","curve","heard"].forEach(function(k){o[k]=tk[k]});
       if(o.msg&&/^Sending/.test(o.msg))o.msg="";
       db.transaction("takes","readwrite").objectStore("takes").put(o);
     }catch(x){}
@@ -1203,7 +1219,7 @@ function loadTakes(){
         var arr=(rq.result||[]).sort(function(a,b){return a.id-b.id}),cur=takes.splice(0),seen={};
         arr.forEach(function(o){
           seen[o.id]=1;o.url=URL.createObjectURL(o.blob);o.sending=false;o.fresh=false;takes.push(o);
-          recSt.counts[o.key]=Math.max(recSt.counts[o.key]||0,o.take||0);
+          var ck2=sidOf(o)+"~"+o.key;recSt.counts[ck2]=Math.max(recSt.counts[ck2]||0,o.take||0);
         });
         cur.forEach(function(t){if(!t.id||!seen[t.id])takes.push(t)});
         renderTakes();
@@ -1218,11 +1234,11 @@ function logProgress(tk){
   if(tk.overall==null)return;
   var a=progLoad();
   if(a.some(function(r){return r.name===tk.name}))return;
-  a.push({t:Date.now(),key:tk.key,text:tk.text,name:tk.name,pron:tk.pron?tk.pron.score:null,mod:(tk.mod&&tk.mod.ok)?tk.mod.score:null,overall:tk.overall});
+  a.push({t:Date.now(),sid:tk.sid||sidOf(tk),key:tk.key,text:tk.text,name:tk.name,pron:tk.pron?tk.pron.score:null,mod:(tk.mod&&tk.mod.ok)?tk.mod.score:null,overall:tk.overall});
   progSave(a);renderProgress();
 }
 function progGroups(){
-  var a=progLoad(),g={},order=[];
+  var a=progLoad().filter(function(r){return sidVal()&&(r.sid||String(r.name||"").split("_")[0])===sidVal()}),g={},order=[];
   a.forEach(function(r){if(!g[r.key]){g[r.key]={key:r.key,text:r.text,rows:[]};order.push(r.key)}g[r.key].rows.push(r)});
   return order.map(function(k){return g[k]}).sort(function(x,y){return y.rows[y.rows.length-1].t-x.rows[x.rows.length-1].t});
 }
@@ -1230,7 +1246,7 @@ function renderProgress(){
   var box=$("proglist");if(!box)return;box.textContent="";
   var gs=progGroups(),total=0;
   gs.forEach(function(g){total+=g.rows.length});
-  if(!gs.length){box.appendChild(el("p","small","No ratings yet. After you press Record and rate my voice, each rating is archived here."));return}
+  if(!gs.length){box.appendChild(el("p","small","No ratings yet under this ID. After you press Record and rate my voice, each rating is archived here."));return}
   box.appendChild(el("p","small","You have "+total+(total===1?" rating":" ratings")+" on "+gs.length+(gs.length===1?" line.":" lines.")));
   gs.forEach(function(g){
     var d=el("div","pgrp");
@@ -1264,18 +1280,20 @@ $("delprog").onclick=function(){
   var b=this;
   if(!delProgArmed){delProgArmed=true;b.textContent="Press again to delete your whole progress record";setTimeout(function(){delProgArmed=false;b.textContent="Delete my progress record"},6000);return}
   delProgArmed=false;b.textContent="Delete my progress record";
-  try{localStorage.removeItem("shadow_prog")}catch(x){}
+  try{var keep=progLoad().filter(function(r){return (r.sid||String(r.name||"").split("_")[0])!==sidVal()});progSave(keep)}catch(x){}
   renderProgress();
 };
 renderProgress();
 var delArmed=false;
 $("deltakes").onclick=function(){
   var b=this;
-  if(!delArmed){delArmed=true;b.textContent="Press again to delete all recordings from this device";setTimeout(function(){delArmed=false;b.textContent="Delete recordings from this device"},6000);return}
-  delArmed=false;b.textContent="Delete recordings from this device";
-  dbOpen(function(db){if(db){try{db.transaction("takes","readwrite").objectStore("takes").clear()}catch(x){}}});
-  takes.forEach(function(t){try{URL.revokeObjectURL(t.url)}catch(x){}});
-  takes.length=0;recSt.counts={};renderTakes();
+  if(!delArmed){delArmed=true;b.textContent="Press again to delete the recordings saved under this ID";setTimeout(function(){delArmed=false;b.textContent="Delete my recordings from this device"},6000);return}
+  delArmed=false;b.textContent="Delete my recordings from this device";
+  var mt2=mine(),sid2=sidVal();
+  dbOpen(function(db){if(db){try{var os=db.transaction("takes","readwrite").objectStore("takes");mt2.forEach(function(t){if(t.id)os.delete(t.id)})}catch(x){}}});
+  mt2.forEach(function(t){try{URL.revokeObjectURL(t.url)}catch(x){}var k=takes.indexOf(t);if(k>=0)takes.splice(k,1)});
+  Object.keys(recSt.counts).forEach(function(k){if(k.indexOf(sid2+"~")===0)delete recSt.counts[k]});
+  renderTakes();
   $("takemsg").textContent="Recordings deleted from this device. Copies already sent to your teacher are not affected.";
 };
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(x){}
