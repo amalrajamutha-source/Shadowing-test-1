@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Speaking Practice Studio</title>
 <meta name="claude:search" content="A speaking practice page for English learners and teachers. You listen to a model voice, repeat or shadow the line aloud, and see which words you matched. Lines can be shown with stressed content words in capitals and arrows for rising and falling tone. It includes lines for conference talks, literary discussion, Shakespeare and stress drills, plus a box for your own text. Also known as a pronunciation, read-aloud or listen and repeat trainer.">
@@ -87,6 +87,27 @@ h1{font-size:1.5rem;margin:6px 0 2px;letter-spacing:.2px}
 .arr{color:var(--acc);font-weight:700;margin:0 1px;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
 .legend{font:.82rem/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px}
 .legend b{color:var(--ink)}
+.tiles{display:flex;gap:8px;margin-top:12px}
+.tile{flex:1;border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+.tile .n{font-size:1.7rem;font-weight:700;color:var(--acc);line-height:1.1}
+.tile .l{font-size:.72rem;color:var(--mute)}
+.tile .b{font-size:.75rem;color:var(--ink);margin-top:2px}
+.prow{display:flex;align-items:center;gap:8px;font:.82rem -apple-system,"Segoe UI",Roboto,sans-serif;margin:5px 0}
+.prow .pl{flex:0 0 108px;color:var(--mute)}
+.prow .bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.prow .bar i{display:block;height:100%;background:var(--acc)}
+.prow .pv{flex:0 0 40px;text-align:right}
+
+
+.take{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.take .tkh{font:600 .88rem -apple-system,"Segoe UI",Roboto,sans-serif;word-break:break-all;margin-bottom:2px}
+.take .btn{margin-top:8px}
+#momlist{font:.9rem/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding-left:22px;margin:4px 0}
+#momlist li{margin:8px 0}
+#momlist .tm{font-weight:700;color:var(--miss)}
+#momlist button{margin-left:6px;font:inherit;font-size:.8rem;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+#vrtips{font:.9rem/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding-left:20px;margin:8px 0}
+canvas#cv{width:100%;height:auto;margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--miss);margin-right:6px;animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.3}}
 </style>
@@ -101,11 +122,20 @@ h1{font-size:1.5rem;margin:6px 0 2px;letter-spacing:.2px}
       <button class="btn" id="prev" aria-label="Previous">Back</button>
       <button class="btn" id="next" aria-label="Next">Next</button>
     </div>
-    <div class="btns" style="margin-top:10px"><button class="btn" id="rec">Record my voice</button></div>
+    <div class="btns" style="margin-top:10px"><button class="btn primary" id="ratebtn">Rate my voice</button><button class="btn" id="rec">Record my voice</button></div>
     <div id="recbox" class="hidden">
       <audio id="player" controls style="width:100%;margin-top:10px"></audio>
-      <div class="btns" style="margin-top:8px"><button class="btn primary" id="saverec">Save recording</button><button class="btn hidden" id="sharerec">Share recording</button></div>
+      <div class="btns" style="margin-top:8px"><button class="btn primary" id="sendrec">Send to my teacher</button><button class="btn" id="saverec">Save recording</button><button class="btn hidden" id="sharerec">Share recording</button></div>
       <p class="small" id="recmsg"></p>
+    </div>
+    <div id="vr" class="hidden">
+      <div class="tiles" id="tiles"></div>
+      <canvas id="cv" width="640" height="270" aria-label="Your pitch curve"></canvas>
+      <div class="small" id="cvnote"></div>
+      <div id="vrparts" style="margin-top:8px"></div>
+      <div id="moments" class="hidden"><h2 style="font-size:1rem;margin:12px 0 4px;font-family:-apple-system,'Segoe UI',Roboto,sans-serif">Moments to practise</h2><ol id="momlist"></ol></div>
+      <ul id="vrtips"></ul>
+      <p class="small">This rater gives guidance. It measures how your pitch moves, your pace, stress peaks, and how many words the speech engine recognised. It cannot hear accent or single sounds the way your teacher can.</p>
     </div>
     <div class="heard"><b>You said</b><span class="t" id="heard"></span></div>
     <div id="result" class="hidden">
@@ -130,10 +160,31 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
       <li>Press Listen again and say the line aloud with the voice, quietly, one beat behind. This is shadowing.</li>
       <li>Press Speak, say the line from memory in the same rhythm, then press the button again to stop. This is mimicry.</li>
       <li>Green words matched what you said. Red words were missed or sounded different, so listen to them again.</li>
-      <li>Type your student ID at the top. Press Record my voice, say the line, press Stop, listen to yourself, then press Save recording or Share recording and send the file to your teacher.</li>
+      <li>Press Rate my voice, say the line, then pause. You will see scores for pronunciation and voice modulation, a picture of your pitch, and tips.</li>
+      <li>Type your student ID at the top. Press Record my voice, say the line, press Stop, listen to yourself, then press Send to my teacher. If sending does not work, press Save recording or Share recording and send the file to your teacher yourself.</li>
     </ol>
-    <p class="small">Your browser&#39;s own speech service listens to your voice. This page does not record, upload or store your voice. The page checks which words were recognised. It cannot judge your stress and intonation, so use the tip under each line and your own ear for those.</p>
+    <p class="small">Your browser&#39;s own speech service listens to your voice and the page checks which words were recognised. When you press Rate my voice or Record my voice, the page also keeps your recording on your phone for this visit and measures your pitch, stress, pace and pauses. Nothing is sent to your teacher until you press Send. Listen to the tips under each line and use your own ear as well.</p>
   </div>
+
+  <details class="card how">
+    <summary style="cursor:pointer;font-weight:700">How is my voice rated?</summary>
+    <h2 style="margin-top:10px">Pronunciation score</h2>
+    <p>Your device's speech engine listens to you and writes down the words it heard. The page compares those words with the line on the screen. Words it heard correctly turn green. Words it missed or heard differently turn red. If the engine was unsure of your words, the score drops a little. Clear, separate sounds raise your score. The score is 80 percent matched words and 20 percent engine confidence.</p>
+    <h2>Voice modulation score</h2>
+    <p>The page measures your recording in five ways.</p>
+    <ol>
+      <li>Pitch movement: how much your voice goes up and down. A flat voice scores low. About 6 to 11 semitones is a lively, natural range for reading aloud.</li>
+      <li>Final tone: whether your voice rises or falls at the end of each phrase, as the arrows show.</li>
+      <li>Stress peaks: the page counts your loudness peaks and compares them with the number of CAPITAL words.</li>
+      <li>Pace: your words per minute. About 100 to 160 is a comfortable range.</li>
+      <li>Pauses: extra stops inside a phrase.</li>
+    </ol>
+    <h2>Moments to practise</h2>
+    <p>After each rating the page marks the exact seconds where something went wrong, with a numbered circle on the curve and a note below it. It looks for sudden pitch jumps, stretches where your voice stayed flat, phrases that end with the wrong rise or fall, and long pauses. Press Play from here to hear that moment again.</p>
+    <p>Pitch movement counts 25 percent, final tone 30, stress 20, pace 15 and pauses 10. Your overall score is the average of the pronunciation and modulation scores. 80 and above is Strong, 60 to 79 is Good, 40 to 59 is Developing, and below 40 is Keep practising.</p>
+    <h2>Good to know</h2>
+    <p>Your pitch is compared with your own average, so a deep or a high voice is not marked down. This is a practice guide. It cannot hear accent or single sounds the way your teacher can. A quiet room gives a fairer score. Your recordings stay on your phone until you send them to your teacher. In Chrome, the speech engine sends your voice to Google to turn it into text.</p>
+  </details>
 
   <div class="card own">
     <h2>Practise your own text</h2>
@@ -141,12 +192,29 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
     <div class="btns" style="margin-top:10px"><button class="btn" id="useown">Use my text</button></div>
   </div>
 
+
+
+  <div class="card own" id="takescard">
+    <h2>My recordings this visit</h2>
+    <p class="small">Every time you press Rate my voice or Record my voice, the recording is kept here, with its scores and feedback. Recordings are lost if you close or refresh this page, so send them before you leave.</p>
+    <div id="takelist"></div>
+    <div class="btns" style="margin-top:10px"><button class="btn primary hidden" id="sendall">Send all to my teacher</button></div>
+    <p class="small" id="takemsg"></p>
+  </div>
+
   <div class="card own">
     <h2>Send your practice report</h2>
-    <p class="small">The report uses the student ID typed at the top of the page.</p>
-    <textarea id="report" readonly style="min-height:120px;font:.85rem/1.45 -apple-system,Segoe UI,Roboto,sans-serif"></textarea>
+    <p class="small">The report uses the student ID typed at the top of the page. It lists every recording from this visit with its scores, the seconds to practise, and advice on how to improve.</p>
+    <textarea id="report" readonly style="min-height:260px;font:.85rem/1.45 -apple-system,Segoe UI,Roboto,sans-serif"></textarea>
     <div class="btns" style="margin-top:10px"><button class="btn primary" id="mkrep">Make my report</button><button class="btn" id="cprep">Copy</button><button class="btn hidden" id="shrep">Share</button></div>
     <p class="small" id="repmsg"></p>
+  </div>
+
+  <div class="card own">
+    <h2>Check my microphone</h2>
+    <p class="small">If recording does not work, press this button and read the result. If you still need help, send a screenshot of this box to your teacher.</p>
+    <div class="btns"><button class="btn primary" id="diag">Check my microphone</button></div>
+    <div id="diagout" class="small" style="white-space:pre-wrap;margin-top:10px;color:var(--ink)"></div>
   </div>
 
   <div class="card hist">
@@ -282,6 +350,7 @@ function renderAll(){
   $("tip").classList.toggle("hidden",!curLine().tip);
   $("heard").textContent="";$("result").classList.add("hidden");
   hideRec();
+  if($("vr"))$("vr").classList.add("hidden");
   renderTarget(null);
   renderHist();
 }
@@ -302,7 +371,7 @@ function align(a,b){
 }
 function score(){
   var spoken=(st.heardFinal+" "+st.heardPart).trim();
-  $("heard").textContent=spoken||"(nothing was heard)";
+  $("heard").textContent=spoken||("(nothing was heard) "+srMsg(lastSR));
   if(!spoken){return}
   var a=words(unitText()),b=words(spoken),r=align(a,b);
   renderTarget(r.okT);
@@ -316,11 +385,11 @@ function score(){
   save(unitText(),pct);
 }
 
-function save(text,pct){
+function save(text,pct,vr){
   try{
     var h=JSON.parse(localStorage.getItem("shadow_hist")||"{}");
     var e=h[text]||{best:0,tries:0};
-    e.tries++;if(pct>e.best)e.best=pct;e.last=Date.now();
+    e.tries++;if(pct>e.best)e.best=pct;if(vr!=null&&vr>(e.vr||0))e.vr=vr;e.last=Date.now();
     h[text]=e;localStorage.setItem("shadow_hist",JSON.stringify(h));
   }catch(x){}
   renderHist();
@@ -349,17 +418,17 @@ function speakModel(){
 }
 function micClick(){
   if(!dict)return;
-  if(recSt&&recSt.on)return;
+  if(recSt&&(recSt.on||st.rating))return;
   if(st.listening){
     dict.stop().catch(function(){});
     return;
   }
   if(tts)tts.stop();
-  st.heardFinal="";st.heardPart="";
+  st.heardFinal="";st.heardPart="";st.conf=null;
   $("heard").textContent="";$("result").classList.add("hidden");renderTarget(null);
   dict.start().catch(function(e){
     var c=e&&e.code;
-    $("heard").textContent=c==="not_granted"?"Microphone access was declined.":"Could not start. Please tap Speak again.";
+    $("heard").textContent=c==="failed"||!c?"Could not start. Please tap Speak again.":srMsg(c);
   });
 }
 function setListening(on){
@@ -417,7 +486,20 @@ function note(msg){var n=$("capnote");n.textContent=msg;n.classList.remove("hidd
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 var synth=window.speechSynthesis;
 var cbP=function(){},cbF=function(){},cbS=function(){};
-var rec=null;
+var rec=null,lastSR="";
+function srMsg(c){
+  var m={
+    "not-allowed":"The microphone is blocked for this page. Click the icon left of the address bar, set Microphone to Allow, then reload.",
+    "not_granted":"The microphone is blocked for this page. Click the icon left of the address bar, set Microphone to Allow, then reload.",
+    "service-not-allowed":"Chrome's speech service is not available. Check your internet connection, any VPN or school firewall, and that you are using Google Chrome.",
+    "network":"The speech service could not be reached. Check your internet connection.",
+    "audio-capture":"No microphone was found. Check your sound input settings.",
+    "no-speech":"Nothing was heard. Speak closer to the microphone and try again.",
+    "language-not-supported":"This browser does not support English speech recognition.",
+    "aborted":"Listening was interrupted. Try again."
+  };
+  return c?(m[c]||("Speech check problem: "+c+".")):"";
+}
 if(synth){
   tts={
     speak:function(text,o){
@@ -440,19 +522,20 @@ if(SR){
     start:function(){
       return new Promise(function(res,rej){
         try{
-          rec=new SR();rec.lang="en-GB";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+          lastSR="";rec=new SR();rec.lang="en-IN";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
           rec.onstart=function(){cbS({state:"listening"});res()};
           rec.onresult=function(e){
-            var fin="",part="";
+            var fin="",part="",cf=[];
             for(var k=e.resultIndex;k<e.results.length;k++){
               var r=e.results[k];
-              if(r.isFinal)fin+=" "+r[0].transcript;else part+=" "+r[0].transcript;
+              if(r.isFinal){fin+=" "+r[0].transcript;if(r[0].confidence>0)cf.push(r[0].confidence)}else part+=" "+r[0].transcript;
             }
-            if(fin.trim())cbF({text:fin.trim()});
+            if(fin.trim())cbF({text:fin.trim(),conf:cf.length?cf.reduce(function(a,b){return a+b},0)/cf.length:null});
             cbP({text:part.trim()});
           };
           rec.onerror=function(e){
-            if(e.error==="not-allowed"||e.error==="service-not-allowed"){rej({code:"not_granted"})}
+            lastSR=e.error||"";
+            if(e.error==="not-allowed"||e.error==="service-not-allowed"){rej({code:e.error})}
             cbS({state:"idle"});
           };
           rec.onend=function(){cbS({state:"idle"})};
@@ -467,8 +550,9 @@ if(SR){
 $("listen").disabled=!tts;$("mic").disabled=!dict;
 if(dict){
   dict.onPartial(function(e){st.heardPart=e.text||"";$("heard").textContent=(st.heardFinal+" "+st.heardPart).trim()});
-  dict.onFinal(function(e){st.heardFinal=(st.heardFinal+" "+(e.text||"")).trim();st.heardPart="";$("heard").textContent=st.heardFinal});
+  dict.onFinal(function(e){if(e.conf!=null)st.conf=e.conf;st.heardFinal=(st.heardFinal+" "+(e.text||"")).trim();st.heardPart="";$("heard").textContent=st.heardFinal});
   dict.onState(function(e){
+    if(st.rating){if(e.state==="idle")srEnded();return}
     if(e.state==="listening"){setListening(true)}
     else if(e.state==="idle"&&st.listening){setListening(false);score()}
     else if(e.state==="idle"){setListening(false)}
@@ -478,18 +562,40 @@ if(!tts||!dict){note("This browser cannot use the voice features. Please open th
 
 function makeReport(){
   var name=sidVal()||"(ID not entered)";
+  var d=new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+  var out=["Speaking practice report","Student ID: "+name,"Date: "+d];
+  var nSent=takes.filter(function(t){return t.sent}).length;
+  out.push("Recordings made this visit: "+takes.length+" (sent to teacher: "+nSent+")","");
+  takes.forEach(function(tk,i){
+    out.push("Recording "+(i+1)+": "+tk.key+", take "+tk.take);
+    out.push("File: "+tk.name+" ("+(tk.sent?"sent to teacher":(tk.saved?"saved on this phone":"not sent yet"))+")");
+    out.push("Line: "+tk.text);
+    if(tk.overall!=null){
+      var ov=tk.overall,band=ov>=80?"Strong":ov>=60?"Good":ov>=40?"Developing":"Keep practising";
+      out.push("Scores: pronunciation "+(tk.pron?tk.pron.score+"%":"not measured")+", voice modulation "+(tk.mod&&tk.mod.ok?tk.mod.score+"%":"not measured")+", overall "+ov+"% ("+band+")");
+      if(tk.meas)out.push("Measurements: "+tk.meas);
+      if(tk.pron&&tk.pron.missed&&tk.pron.missed.length)out.push("Words to practise: "+tk.pron.missed.join(", "));
+      if(tk.mod&&tk.mod.events&&tk.mod.events.length){
+        out.push("Moments to practise:");
+        tk.mod.events.forEach(function(e,k){out.push("  "+(k+1)+". At "+e.t.toFixed(1)+" s. "+e.msg)});
+      }else if(tk.mod&&tk.mod.ok){out.push("Moments to practise: none found in this take.")}
+      if(tk.mod&&tk.mod.tips&&tk.mod.tips.length){out.push("Feedback:");tk.mod.tips.forEach(function(x){out.push("  "+x)})}
+      if(tk.advice&&tk.advice.length){out.push("How to improve:");tk.advice.forEach(function(x){out.push("  "+x)})}
+    }else out.push("This take was not rated, so there is no score. Use Rate my voice to get feedback.");
+    out.push("");
+  });
   var lines=[];
   try{
     var h=JSON.parse(localStorage.getItem("shadow_hist")||"{}");
-    Object.keys(h).sort(function(a,b){return h[b].last-h[a].last}).slice(0,30).forEach(function(k,n){
-      lines.push((n+1)+". "+k+" - best "+h[k].best+"% after "+h[k].tries+(h[k].tries===1?" try":" tries"));
+    Object.keys(h).sort(function(a,b){return h[b].last-h[a].last}).slice(0,15).forEach(function(k,n){
+      lines.push((n+1)+". "+k+" - best "+h[k].best+"% after "+h[k].tries+(h[k].tries===1?" try":" tries")+(h[k].vr?", overall rating best "+h[k].vr+"%":""));
     });
   }catch(x){}
-  var d=new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
-  var out="Speaking practice report\nStudent ID: "+name+"\nDate: "+d+"\nLines practised: "+lines.length+"\nRecordings saved or shared this session: "+(recSt&&recSt.saved.length?recSt.saved.join(", "):"none")+"\n\n"+(lines.length?lines.join("\n"):"No attempts saved on this device yet.");
-  $("report").value=out;
-  $("repmsg").textContent=lines.length?"Check the report, then tap Copy or Share and send it to your teacher.":"Practise a few lines first, then make your report.";
-  return out;
+  if(lines.length){out.push("Practice history on this device:");out=out.concat(lines)}
+  var text=out.join("\n");
+  $("report").value=text;
+  $("repmsg").textContent=(takes.length||lines.length)?"Check the report, then tap Copy or Share and send it to your teacher.":"Practise a few lines first, then make your report.";
+  return text;
 }
 $("mkrep").onclick=makeReport;
 $("cprep").onclick=function(){
@@ -503,7 +609,7 @@ if(navigator.share){
   $("shrep").onclick=function(){var t=$("report").value||makeReport();navigator.share({title:"Speaking practice report",text:t}).catch(function(){})};
 }
 
-var recSt={on:false,mr:null,stream:null,chunks:[],timer:null,wav:null,url:"",name:"",saved:[],counts:{}};
+var recSt={on:false,rate:false,mr:null,stream:null,chunks:[],timer:null,wav:null,url:"",name:"",ext:"wav",saved:[],counts:{},samples:null,srDone:true,recDone:true};
 function sidVal(){return ($("sid").value||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,20)}
 try{var ss=localStorage.getItem("shadow_sid");if(ss)$("sid").value=ss}catch(x){}
 $("sid").oninput=function(){var v=sidVal();if(this.value!==v)this.value=v;try{localStorage.setItem("shadow_sid",v)}catch(x){}};
@@ -511,28 +617,37 @@ function unitKey(){
   return (st.custom?"my":curSet().id)+"-L"+(st.line+1)+(st.unit==="chunk"?"-p"+(st.chunk+1):"");
 }
 function hideRec(){
-  if(typeof recSt==="undefined"||!recSt||recSt.on)return;
+  if(typeof recSt==="undefined"||!recSt||recSt.on||st.rating)return;
   $("recbox").classList.add("hidden");
   $("player").removeAttribute("src");
-  if(recSt.url){URL.revokeObjectURL(recSt.url);recSt.url=""}
   recSt.wav=null;$("recmsg").textContent="";
 }
 function setRecUi(on){
   recSt.on=on;
-  var b=$("rec");b.textContent="";b.className="btn"+(on?" rec":"");
-  if(on){var d=document.createElement("span");d.className="dot";b.appendChild(d);b.appendChild(document.createTextNode("Stop recording"))}
-  else b.textContent="Record my voice";
+  var rb=$("rec"),tb=$("ratebtn");
+  rb.className="btn";rb.textContent="Record my voice";
+  tb.className="btn primary";tb.textContent="Rate my voice";
+  if(on){
+    var b=recSt.rate?tb:rb;
+    b.className="btn rec";b.textContent="";
+    var d=document.createElement("span");d.className="dot";b.appendChild(d);b.appendChild(document.createTextNode("Stop"));
+  }
+  (recSt.rate?rb:tb).disabled=on;
+  if(!on){rb.disabled=false;tb.disabled=false}
   ["listen","mic","next","prev"].forEach(function(id){$(id).disabled=on||(id==="listen"&&!tts)||(id==="mic"&&!dict)});
 }
-function wavFromBuffer(buf){
+function toMono16(buf){
   var sr=buf.sampleRate,ch=buf.numberOfChannels,n=buf.length,mono=new Float32Array(n),c,i;
   for(c=0;c<ch;c++){var d=buf.getChannelData(c);for(i=0;i<n;i++)mono[i]+=d[i]/ch}
-  var out=16000,ratio=sr/out,len=Math.floor(n/ratio),pcm=new Int16Array(len);
-  for(i=0;i<len;i++){var p=i*ratio,i0=Math.floor(p),i1=Math.min(i0+1,n-1),f=p-i0,v=mono[i0]*(1-f)+mono[i1]*f;v=Math.max(-1,Math.min(1,v));pcm[i]=v<0?v*32768:v*32767}
-  var ab=new ArrayBuffer(44+len*2),dv=new DataView(ab);
+  var out=16000,ratio=sr/out,len=Math.floor(n/ratio),y=new Float32Array(len);
+  for(i=0;i<len;i++){var p=i*ratio,i0=Math.floor(p),i1=Math.min(i0+1,n-1),f=p-i0;y[i]=mono[i0]*(1-f)+mono[i1]*f}
+  return y;
+}
+function wavFromSamples(y){
+  var len=y.length,ab=new ArrayBuffer(44+len*2),dv=new DataView(ab),i;
   function ws(o,t){for(var k=0;k<t.length;k++)dv.setUint8(o+k,t.charCodeAt(k))}
-  ws(0,"RIFF");dv.setUint32(4,36+len*2,true);ws(8,"WAVE");ws(12,"fmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,out,true);dv.setUint32(28,out*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ws(36,"data");dv.setUint32(40,len*2,true);
-  for(i=0;i<len;i++)dv.setInt16(44+i*2,pcm[i],true);
+  ws(0,"RIFF");dv.setUint32(4,36+len*2,true);ws(8,"WAVE");ws(12,"fmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ws(36,"data");dv.setUint32(40,len*2,true);
+  for(i=0;i<len;i++){var v=Math.max(-1,Math.min(1,y[i]));dv.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
   return new Blob([ab],{type:"audio/wav"});
 }
 function decode(ab){
@@ -542,15 +657,17 @@ function decode(ab){
     if(p&&p.then)p.then(res,rej);
   });
 }
+var takes=[];
 function showClip(blob,ext){
-  if(recSt.url)URL.revokeObjectURL(recSt.url);
   var key=unitKey();recSt.counts[key]=(recSt.counts[key]||0)+1;
   recSt.wav=blob;recSt.ext=ext;
   recSt.name=(sidVal()||"NOID")+"_"+key+"_t"+recSt.counts[key]+"."+ext;
   recSt.url=URL.createObjectURL(blob);
+  var tk={key:key,text:unitText(),name:recSt.name,ext:ext,blob:blob,url:recSt.url,take:recSt.counts[key],sent:false,sending:false,saved:false,pron:null,mod:null,overall:null,advice:[],meas:"",msg:"",fresh:true};
+  recSt.take=tk;takes.push(tk);renderTakes();
   $("player").src=recSt.url;
   $("recbox").classList.remove("hidden");
-  $("recmsg").textContent="File name: "+recSt.name+". Listen first. If you are happy, press Save or Share.";
+  $("recmsg").textContent="File name: "+recSt.name+". Listen first. If you are happy, press Send to my teacher.";
   var canShare=false;
   try{var f=new File([blob],recSt.name,{type:blob.type});canShare=!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(x){}
   $("sharerec").classList.toggle("hidden",!canShare);
@@ -559,12 +676,339 @@ function stopRec(){
   clearTimeout(recSt.timer);
   try{if(recSt.mr&&recSt.mr.state!=="inactive")recSt.mr.stop()}catch(x){}
 }
-$("rec").onclick=function(){
-  if(recSt.on){stopRec();return}
-  if(!sidVal()){$("recmsg").textContent="";$("recbox").classList.remove("hidden");$("recmsg").textContent="Please type your student ID at the top of the page first.";window.scrollTo(0,0);$("sid").focus();return}
-  if(!navigator.mediaDevices||!window.MediaRecorder){note("This browser cannot record. Please open the link in Google Chrome.");return}
-  if(tts)tts.stop();
-  hideRec();
+
+/*VR-START*/
+function pctile(a,p){if(!a.length)return 0;var s=a.slice().sort(function(x,y){return x-y});return s[Math.min(s.length-1,Math.max(0,Math.floor(p*(s.length-1))))]}
+function mean(a){var s=0;for(var i=0;i<a.length;i++)s+=a[i];return a.length?s/a.length:0}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function peaksOf(es,a,b){
+  var P=[];
+  for(var i=a+1;i<b-1;i++){
+    if(es[i]>=es[i-1]&&es[i]>es[i+1]){
+      var lm=es[i],k;
+      for(k=i-1;k>=Math.max(a,i-40);k--){if(es[k]>es[i])break;if(es[k]<lm)lm=es[k]}
+      var rm=es[i];
+      for(k=i+1;k<=Math.min(b-1,i+40);k++){if(es[k]>es[i])break;if(es[k]<rm)rm=es[k]}
+      var prom=es[i]-Math.max(lm,rm);
+      if(prom>=2.5){
+        if(P.length&&i-P[P.length-1].i<15){if(es[i]>P[P.length-1].v)P[P.length-1]={i:i,v:es[i]}}
+        else P.push({i:i,v:es[i]});
+      }
+    }
+  }
+  return P;
+}
+function analyseVoice(x,sr,ex){
+  if(x.length>sr*25)x=x.subarray(0,sr*25);
+  var hop=Math.round(sr*0.01),win=Math.round(sr*0.04),nF=Math.floor((x.length-win)/hop),i,j,l;
+  if(nF<40)return {ok:false};
+  var rms=new Float32Array(nF);
+  for(i=0;i<nF;i++){var s=0,o=i*hop;for(j=0;j<win;j++){var v=x[o+j];s+=v*v}rms[i]=Math.sqrt(s/win)}
+  var ra=Array.prototype.slice.call(rms),peak=pctile(ra,0.95),floor=pctile(ra,0.1);
+  var thr=Math.max(floor*3,peak*0.1,0.003);
+  if(peak<0.01)return {ok:false,quiet:true};
+  var sp=new Uint8Array(nF);
+  for(i=0;i<nF;i++)sp[i]=rms[i]>thr?1:0;
+  // close short gaps (under 100 ms) and drop short blips
+  var k0=0;
+  while(k0<nF){
+    if(sp[k0]===0){var e=k0;while(e<nF&&sp[e]===0)e++;if(k0>0&&e<nF&&e-k0<10)for(var q=k0;q<e;q++)sp[q]=1;k0=e}else k0++;
+  }
+  var runs=[];k0=0;
+  while(k0<nF){if(sp[k0]===1){var e2=k0;while(e2<nF&&sp[e2]===1)e2++;if(e2-k0>=8)runs.push([k0,e2]);k0=e2}else k0++}
+  if(!runs.length)return {ok:false};
+  var groups=[runs[0].slice()];
+  for(i=1;i<runs.length;i++){
+    var g=groups[groups.length-1];
+    if(runs[i][0]-g[1]<20)g[1]=runs[i][1];else groups.push(runs[i].slice());
+  }
+  var first=groups[0][0],last=groups[groups.length-1][1];
+  var dur=(last-first)*hop/sr;
+  if(dur<0.4)return {ok:false};
+  // pitch by autocorrelation
+  var minL=Math.floor(sr/400),maxL=Math.floor(sr/70),f0=new Float32Array(nF);
+  for(i=first;i<last;i++){
+    if(!sp[i])continue;
+    var o2=i*hop,m=0;
+    for(j=0;j<win;j++)m+=x[o2+j];
+    m/=win;
+    var r0=0;
+    for(j=0;j<win;j++){var d=x[o2+j]-m;r0+=d*d}
+    if(r0<1e-9)continue;
+    var best=0,bl=0,rr={};
+    for(l=minL;l<=maxL;l++){
+      var c=0;
+      for(j=0;j<win-l;j++)c+=(x[o2+j]-m)*(x[o2+j+l]-m);
+      c=c/r0*win/(win-l);rr[l]=c;
+      if(c>best){best=c;bl=l}
+    }
+    if(bl>0){var h=Math.round(bl/2);if(h>=minL&&rr[h]!==undefined&&rr[h]>0.85*best){bl=h;best=rr[h]}}
+    f0[i]=(best>0.5&&bl>0)?sr/bl:0;
+  }
+  var vf=[];
+  for(i=0;i<nF;i++)if(f0[i]>0)vf.push(f0[i]);
+  if(vf.length<20)return {ok:false,flat:true};
+  var med=pctile(vf,0.5),stv=new Float32Array(nF).fill(NaN);
+  for(i=0;i<nF;i++)if(f0[i]>0)stv[i]=12*Math.log(f0[i]/med)/Math.LN2;
+  var sm=new Float32Array(nF).fill(NaN);
+  for(i=0;i<nF;i++){
+    if(isNaN(stv[i]))continue;
+    var w=[];
+    for(j=Math.max(0,i-2);j<=Math.min(nF-1,i+2);j++)if(!isNaN(stv[j]))w.push(stv[j]);
+    sm[i]=pctile(w,0.5);
+  }
+  for(i=0;i<nF;i++){
+    if(isNaN(sm[i]))continue;
+    var w2=[];
+    for(j=Math.max(0,i-8);j<=Math.min(nF-1,i+8);j++)if(!isNaN(sm[j]))w2.push(sm[j]);
+    if(Math.abs(sm[i]-pctile(w2,0.5))>6)sm[i]=NaN;
+  }
+  var pv=[];
+  for(i=0;i<nF;i++)if(!isNaN(sm[i]))pv.push(sm[i]);
+  if(pv.length<20)return {ok:false,flat:true};
+  var range=pctile(pv,0.9)-pctile(pv,0.1);
+  // energy peaks (stress proxy)
+  var ed=new Float32Array(nF),es=new Float32Array(nF);
+  for(i=0;i<nF;i++)ed[i]=20*Math.log(rms[i]+1e-6)/Math.LN10;
+  for(i=0;i<nF;i++){var a0=Math.max(0,i-4),b0=Math.min(nF-1,i+4),t=0;for(j=a0;j<=b0;j++)t+=ed[j];es[i]=t/(b0-a0+1)}
+  var pk=peaksOf(es,first,last);
+  // tone groups
+  function toneOf(g){
+    var vals=[],a1=Math.max(g[0],g[1]-40);
+    for(var q=a1;q<g[1];q++)if(!isNaN(sm[q]))vals.push(sm[q]);
+    if(vals.length<6)return {dir:"unknown",delta:0};
+    var th=Math.max(2,Math.floor(vals.length/3)),dl=mean(vals.slice(vals.length-th))-mean(vals.slice(0,th));
+    return {dir:dl<-0.8?"fall":dl>0.8?"rise":"level",delta:dl};
+  }
+  var tones=groups.map(toneOf),arrows=ex.arrows||[],checks=[];
+  function want(a){return a==="↗"?"rise":"fall"}
+  if(arrows.length&&groups.length===arrows.length){
+    for(i=0;i<arrows.length;i++)checks.push({exp:want(arrows[i]),act:tones[i].dir,ok:tones[i].dir===want(arrows[i])});
+  }else if(arrows.length){
+    var tl=tones[tones.length-1];
+    checks.push({exp:want(arrows[arrows.length-1]),act:tl.dir,ok:tl.dir===want(arrows[arrows.length-1]),finalOnly:true});
+  }
+  var known=checks.filter(function(c){return c.act!=="unknown"});
+  var toneScore=known.length?Math.round(100*known.filter(function(c){return c.ok}).length/known.length):55;
+  var wpm=ex.nWords/(dur/60);
+  var rangeScore=range<2?range/2*30:range<4?30+(range-2)/2*40:range<=11?(range<6?70+(range-4)/2*30:100):range<=20?100-(range-11)/9*40:60;
+  var ns=Math.max(1,ex.nStress),ratio=pk.length/ns;
+  var stressScore=ratio<0.7?ratio/0.7*100:ratio<=1.4?100:Math.max(40,100-(ratio-1.4)*60);
+  var paceScore=(wpm>=100&&wpm<=160)?100:(wpm>=80&&wpm<=190)?70:40;
+  var internal=groups.length-1,expP=Math.max(0,arrows.length-1),extra=Math.max(0,internal-expP);
+  var pauseScore=extra===0?100:extra===1?75:50;
+  var score=Math.round(0.25*rangeScore+0.30*toneScore+0.20*stressScore+0.15*paceScore+0.10*pauseScore);
+
+  // moments to practise: timed events
+  var events=[],fpt=hop/sr;
+  function addEv(f,kind,msg,size){events.push({f:f,t:f*fpt,kind:kind,msg:msg,size:size||0})}
+  // (a) sudden pitch jumps within about 100 ms
+  var lastJ=-99,jumps=[];
+  function medAround(c0,c1){var w=[];for(var q=Math.max(0,c0);q<=Math.min(nF-1,c1);q++)if(!isNaN(sm[q]))w.push(sm[q]);return w.length>=5?pctile(w,0.5):NaN}
+  for(i=first+12;i<last-12;i++){
+    if(isNaN(sm[i]))continue;
+    var mb=medAround(i-12,i-4),ma=medAround(i+4,i+12);
+    if(isNaN(mb)||isNaN(ma))continue;
+    var dj=ma-mb;
+    if(Math.abs(dj)>=5){
+      if(jumps.length&&i-lastJ<40){if(Math.abs(dj)>Math.abs(jumps[jumps.length-1].d))jumps[jumps.length-1]={f:i,d:dj}}
+      else jumps.push({f:i,d:dj});
+      lastJ=i;
+    }
+  }
+  jumps.forEach(function(J){
+    var bf=J.f,bd=0;
+    for(var q=J.f-16;q<=J.f+6;q++){if(q>2&&q<nF&&!isNaN(sm[q])&&!isNaN(sm[q-3])){var dd=Math.abs(sm[q]-sm[q-3]);if(dd>bd){bd=dd;bf=q-1}}}
+    J.f=bf;
+  });
+  jumps.sort(function(p,q){return Math.abs(q.d)-Math.abs(p.d)}).slice(0,2).forEach(function(J){
+    addEv(J.f,"jump","Your pitch jumped "+(J.d>0?"up":"down")+" by about "+Math.abs(J.d).toFixed(0)+" semitones in a split second. If this was not meant to be a stressed word, glide to the next note smoothly.",Math.abs(J.d));
+  });
+  // (b) flat stretch: 0.8 s or more where pitch hardly moves
+  var flatDone=false;
+  for(i=first;i+80<last&&!flatDone;i+=10){
+    var mn=99,mx=-99,cnt=0;
+    for(j=i;j<i+80;j++){if(!isNaN(sm[j])){cnt++;if(sm[j]<mn)mn=sm[j];if(sm[j]>mx)mx=sm[j]}}
+    if(cnt>=60&&mx-mn<1.5){addEv(i,"flat","Your pitch hardly moved for about a second here. Lift your voice on the CAPITAL word and let it drop on the small words.");flatDone=true}
+  }
+  // (c) phrase ends with the wrong tone
+  checks.forEach(function(c,ci){
+    if(c.ok||c.act==="unknown")return;
+    var gi=c.finalOnly?groups.length-1:ci,gg=groups[gi];
+    if(!gg)return;
+    addEv(Math.max(first,gg[1]-25),"tone","Phrase "+(gi+1)+" ends here. The arrow asks for "+(c.exp==="fall"?"a fall":"a rise")+", but your voice "+(c.act==="level"?"stayed level":(c.act==="rise"?"went up":"went down"))+".");
+  });
+  // (d) long pauses between phrases
+  for(i=1;i<groups.length;i++){
+    var gap=(groups[i][0]-groups[i-1][1])*fpt;
+    if(gap>=0.7)addEv(groups[i-1][1],"pause","A long pause of "+gap.toFixed(1)+" seconds. If you were thinking, replay the model voice once more and say the phrase in one go.");
+  }
+  events.sort(function(p,q){return p.f-q.f});
+  events=events.slice(0,6);
+  var tips=[];
+  if(range<3)tips.push("Your voice stayed quite flat ("+range.toFixed(1)+" semitones of movement). Lift your pitch on the CAPITAL words and let it drop on the lowercase words.");
+  else if(range>13)tips.push("Your pitch jumped a lot ("+range.toFixed(1)+" semitones). Keep the movement smooth and a little smaller.");
+  var fc=checks[checks.length-1];
+  if(fc&&fc.act!=="unknown"&&!fc.ok)tips.push("The line ends with "+(fc.exp==="fall"?"a fall":"a rise")+", but your voice "+(fc.act==="level"?"stayed level":(fc.act==="rise"?"rose":"fell"))+" at the end. Aim for a clear "+(fc.exp==="fall"?"fall on the last stressed word":"rise at the end")+".");
+  if(pk.length<0.6*ns)tips.push("I heard "+pk.length+" stress peaks for "+ex.nStress+" stressed words. Say the CAPITAL words louder and a little longer.");
+  else if(pk.length>1.6*ns+1)tips.push("I heard "+pk.length+" energy bumps for "+ex.nStress+" stressed words. Keep the small lowercase words soft and quick.");
+  if(wpm<85)tips.push("Your pace was slow ("+Math.round(wpm)+" words per minute). Try about 110 to 150 and keep the rhythm steady.");
+  else if(wpm>190)tips.push("Your pace was fast ("+Math.round(wpm)+" words per minute). Slow down so each stressed word can stand out.");
+  if(extra>0)tips.push("You paused "+extra+(extra===1?" time":" times")+" more than the punctuation suggests. Try to say each phrase in one breath.");
+  if(!tips.length)tips.push("Good control. Your pitch movement, stress and pace all look natural for this line.");
+  return {ok:true,score:score,range:range,rangeScore:Math.round(rangeScore),toneScore:toneScore,stressScore:Math.round(stressScore),paceScore:paceScore,pauseScore:pauseScore,events:events,wpm:Math.round(wpm),peaks:pk.length,checks:checks,tips:tips,
+    draw:{events:events,nF:nF,hop:hop,sr:sr,sm:sm,groups:groups,first:first,last:last,es:es,peaks:pk,tones:tones}};
+}
+/*VR-END*/
+
+function bandOf(v){return v>=80?"Strong":v>=60?"Good":v>=40?"Developing":"Keep practising"}
+function drawCurve(d){
+  var cv=$("cv"),g=cv.getContext("2d"),W=cv.width,H=cv.height,cs=getComputedStyle(document.documentElement);
+  var acc=cs.getPropertyValue("--acc").trim()||"#0f6b66",mute=cs.getPropertyValue("--mute").trim()||"#777",line=cs.getPropertyValue("--line").trim()||"#ccc",miss=cs.getPropertyValue("--miss").trim()||"#b3261e";
+  g.clearRect(0,0,W,H);
+  var a=d.first,b=d.last,n=b-a,pad=26,top=26,bot=H-50,i;
+  var lo=-8,hi=8;
+  for(i=a;i<b;i++){var v=d.sm[i];if(!isNaN(v)){if(v<lo)lo=v;if(v>hi)hi=v}}
+  lo=Math.floor(lo)-1;hi=Math.ceil(hi)+1;
+  function X(k){return pad+(k-a)/n*(W-2*pad)}
+  function Y(v){return bot-(v-lo)/(hi-lo)*(bot-top)}
+  g.fillStyle=line;g.globalAlpha=0.35;
+  for(i=1;i<d.groups.length;i++){g.fillRect(X(d.groups[i-1][1]),top,X(d.groups[i][0])-X(d.groups[i-1][1]),bot-top)}
+  g.globalAlpha=1;
+  g.strokeStyle=line;g.setLineDash([4,4]);g.beginPath();g.moveTo(pad,Y(0));g.lineTo(W-pad,Y(0));g.stroke();g.setLineDash([]);
+  g.strokeStyle=acc;g.lineWidth=2.5;g.lineJoin="round";
+  var pen=false,lastk=-99;
+  g.beginPath();
+  for(i=a;i<b;i++){
+    var v2=d.sm[i];
+    if(isNaN(v2)){continue}
+    if(i-lastk>4)g.moveTo(X(i),Y(v2));else g.lineTo(X(i),Y(v2));
+    lastk=i;
+  }
+  g.stroke();
+  d.peaks.forEach(function(p){g.fillStyle=miss;g.beginPath();g.arc(X(p.i),bot+10,4,0,6.3);g.fill()});
+  g.fillStyle=mute;g.font="11px sans-serif";g.textAlign="center";
+  var t0=a*d.hop/d.sr,tN=b*d.hop/d.sr;
+  for(var tt=Math.ceil(t0);tt<=tN;tt++){var fk=tt*d.sr/d.hop;g.fillText(tt+" s",X(fk),bot+30)}
+  g.textAlign="left";
+  (d.events||[]).forEach(function(e,ei){
+    var x=X(e.f);
+    g.strokeStyle=miss;g.lineWidth=1.5;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,top);g.lineTo(x,bot);g.stroke();g.setLineDash([]);
+    g.fillStyle=miss;g.beginPath();g.arc(x,top-6,9,0,6.3);g.fill();
+    g.fillStyle="#fff";g.font="bold 11px sans-serif";g.textAlign="center";g.fillText(String(ei+1),x,top-2);g.textAlign="left";
+  });
+  g.fillStyle=mute;g.font="12px sans-serif";
+  g.fillText("higher voice",pad,bot-4);g.fillText("lower voice",pad,bot+14);
+  g.fillText("red dots: loudness peaks (stress)",W-pad-190,H-2);g.fillText("numbered circles: moments to practise",pad,H-2);
+}
+
+function adviceFor(mod,pron){
+  var out=[];
+  if(pron&&pron.missed&&pron.missed.length)out.push("Next step: say these words slowly three times, then say the whole line again: "+pron.missed.slice(0,6).join(", ")+".");
+  if(mod&&mod.ok){
+    var parts=[["range",mod.rangeScore],["tone",mod.toneScore],["stress",mod.stressScore],["pace",mod.paceScore],["pause",mod.pauseScore]];
+    parts.sort(function(a,b){return a[1]-b[1]});
+    var w=parts[0];
+    if(w[1]>=80){out.push("Well done. Your voice control is strong on this line. Try the next line, or say this one again a little faster and still clearly.")}
+    else{
+      var m={
+        range:"Next step: say the line again and lift your voice on every CAPITAL word, as if you were telling a story to a child. Record again and keep the movement a little smaller and natural.",
+        tone:"Next step: practise only the last phrase. Listen to the model voice, say it three times and follow the arrow at the end with your voice, then record the whole line again.",
+        stress:"Next step: tap the table once on each CAPITAL word while you say the line. Make those words longer and louder, and keep the small lowercase words quick and soft.",
+        pace:(mod.wpm<100?"Next step: you spoke slowly. Shadow the model voice one beat behind it, so your speed matches a natural speaker, then record again.":"Next step: you spoke fast. Use the Pace slider, shadow the model voice slowly, and pause for a breath at each comma before you record again."),
+        pause:"Next step: mark the commas in the line. Pause only at those marks and say each phrase in one breath, then record again."
+      };
+      out.push(m[w[0]]);
+      if(parts[1][1]<75&&parts[1][0]!==w[0])out.push("Then work on "+({range:"pitch movement",tone:"the final rise or fall",stress:"stressed words",pace:"pace",pause:"pauses"})[parts[1][0]]+".");
+    }
+    if(mod.events&&mod.events.length)out.push("Start with moment 1 in the list above: press Play from here, listen, then say that part again.");
+  }else if(mod&&mod.quiet){out.push("Next step: move closer to the microphone, sit in a quiet place and record the line again.")}
+  return out;
+}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function renderVoiceReport(pron,mod,overall,advice){
+  var t=$("tiles");t.textContent="";
+  function tile(label,val,band){var d=el("div","tile");d.appendChild(el("div","n",val==null?"n/a":String(val)+"%"));d.appendChild(el("div","l",label));if(band)d.appendChild(el("div","b",band));t.appendChild(d)}
+  tile("Pronunciation",pron?pron.score:null,pron?bandOf(pron.score):"not measured");
+  tile("Voice modulation",mod&&mod.ok?mod.score:null,mod&&mod.ok?bandOf(mod.score):"not measured");
+  tile("Overall",overall,overall!=null?bandOf(overall):"");
+  var parts=$("vrparts");parts.textContent="";
+  var tips=$("vrtips");tips.textContent="";
+  if(mod&&mod.ok){
+    $("cv").classList.remove("hidden");
+    drawCurve(mod.draw);
+    $("cvnote").textContent="Your pitch curve with seconds along the bottom. Shaded gaps are pauses. Numbered circles mark the moments listed below. "+(mod.checks.length?"Final tone expected: "+mod.checks[mod.checks.length-1].exp+", heard: "+mod.checks[mod.checks.length-1].act+".":"");
+    [["Pitch movement",mod.rangeScore,mod.range.toFixed(1)+" st"],["Final tone",mod.toneScore,""],["Stress peaks",mod.stressScore,mod.peaks+""],["Pace",mod.paceScore,mod.wpm+" wpm"],["Pauses",mod.pauseScore,""]].forEach(function(p){
+      var r=el("div","prow");r.appendChild(el("span","pl",p[0]));
+      var bar=el("span","bar"),fill=document.createElement("i");fill.style.width=clamp(p[1],0,100)+"%";bar.appendChild(fill);r.appendChild(bar);
+      r.appendChild(el("span","pv",p[2]||(p[1]+"%")));parts.appendChild(r);
+    });
+    var ml=$("momlist");ml.textContent="";
+    var evs=mod.events||[];
+    evs.forEach(function(e){
+      var li=el("li"),tm=el("span","tm","At "+e.t.toFixed(1)+" s. ");li.appendChild(tm);li.appendChild(document.createTextNode(e.msg));
+      var b=el("button",null,"Play from here");b.type="button";
+      b.onclick=function(){var pl=$("player");try{pl.currentTime=Math.max(0,e.t-0.6);pl.play()}catch(x){}};
+      li.appendChild(b);ml.appendChild(li);
+    });
+    if(!evs.length){ml.appendChild(el("li",null,"No sudden pitch jumps, flat stretches, wrong phrase endings or long pauses were found in this take."))}
+    $("moments").classList.remove("hidden");
+    mod.tips.forEach(function(x){tips.appendChild(el("li",null,x))});
+  }else{
+    $("cv").classList.add("hidden");$("cvnote").textContent="";$("moments").classList.add("hidden");
+    tips.appendChild(el("li",null,mod&&mod.quiet?"The recording was very quiet. Move closer to the microphone and try again.":"I could not measure enough of your voice. Speak the whole line clearly, then pause."));
+  }
+  if(pron){
+    if(pron.missed.length)tips.appendChild(el("li",null,"Practise these words: "+pron.missed.join(", ")+". Listen again, then say them slowly."));
+    if(pron.conf!=null&&pron.conf<0.75)tips.appendChild(el("li",null,"Some words were recognised with low confidence. Open your mouth a little more and say each word clearly."));
+    if(!pron.missed.length&&(pron.conf==null||pron.conf>=0.75))tips.appendChild(el("li",null,"Every word was recognised. Your word clarity is good."));
+  }else{
+    tips.appendChild(el("li",null,"The word check did not run during this take. Use the Speak button once to check your words."));
+  }
+  (advice||[]).forEach(function(x){var li=el("li",null,x);li.style.fontWeight="600";tips.appendChild(li)});
+  $("vr").classList.remove("hidden");
+}
+function srEnded(){
+  if(!st.rating)return;
+  recSt.srDone=true;
+  if(recSt.on)setTimeout(stopRec,400);
+  tryFinish();
+}
+function tryFinish(){if(st.rating&&recSt.recDone&&recSt.srDone)finishRating()}
+function finishRating(){
+  st.rating=false;recSt.rate=false;
+  var spoken=(st.heardFinal+" "+st.heardPart).trim(),a=words(unitText()),pron=null;
+  $("heard").textContent=spoken||("(nothing was heard) "+srMsg(lastSR));
+  if(dict&&spoken){
+    var b=words(spoken),r=align(a,b),pct=a.length?Math.round(100*r.hits/a.length):0;
+    renderTarget(r.okT);
+    var missed=a.filter(function(_,k){return !r.okT[k]});
+    pron={pct:pct,score:st.conf!=null?Math.round(0.8*pct+0.2*st.conf*100):pct,missed:missed,conf:st.conf};
+  }
+  var mod={ok:false},nStressR=0;
+  if(recSt.samples){
+    var ann=annotate(unitText());
+    var arrows=ann.match(/[↗↘]/g)||[];
+    var nStress=ann.split(/\s+/).filter(function(w){var c=w.replace(/[^A-Za-z']/g,"");return c.length>1&&c===c.toUpperCase()}).length;nStressR=nStress;
+    try{mod=analyseVoice(recSt.samples,16000,{arrows:arrows,nStress:nStress,nWords:a.length})}catch(x){mod={ok:false}}
+  }
+  var sc=[];if(pron)sc.push(pron.score);if(mod.ok)sc.push(mod.score);
+  var overall=sc.length?Math.round(mean(sc)):null;
+  var advice=adviceFor(mod,pron);
+  renderVoiceReport(pron,mod,overall,advice);
+  var tk=recSt.take;
+  if(tk&&tk.fresh){
+    tk.fresh=false;tk.pron=pron;tk.overall=overall;tk.advice=advice;
+    if(mod&&mod.ok){
+      tk.mod={ok:true,score:mod.score,events:mod.events||[],tips:mod.tips||[]};
+      var lc=mod.checks&&mod.checks.length?mod.checks[mod.checks.length-1]:null;
+      tk.meas="Pitch movement "+mod.range.toFixed(1)+" semitones, pace "+mod.wpm+" words per minute, "+mod.peaks+" stress peaks heard for "+nStressR+" stressed words"+(lc&&lc.act!=="unknown"?", final tone expected "+lc.exp+" and heard "+lc.act:"")+".";
+    }else tk.mod={ok:false,events:[],tips:[]};
+    renderTakes();
+  }
+  if(overall!=null)save(unitText(),pron?pron.pct:0,overall);
+}
+function startStream(rate){
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
     recSt.stream=stream;recSt.chunks=[];
     var mr=new MediaRecorder(stream);recSt.mr=mr;
@@ -572,29 +1016,166 @@ $("rec").onclick=function(){
     mr.onstop=function(){
       stream.getTracks().forEach(function(t){t.stop()});
       setRecUi(false);
+      if(rate&&dict&&!recSt.srDone){
+        try{dict.stop()}catch(x){}
+        setTimeout(function(){if(st.rating&&!recSt.srDone){recSt.srDone=true;tryFinish()}},3000);
+      }
       var raw=new Blob(recSt.chunks,{type:mr.mimeType||"audio/webm"});
       var ext=/mp4|aac/.test(raw.type)?"m4a":/ogg/.test(raw.type)?"ogg":"webm";
-      raw.arrayBuffer().then(decode).then(function(buf){showClip(wavFromBuffer(buf),"wav")}).catch(function(){showClip(raw,ext)});
+      raw.arrayBuffer().then(decode).then(function(buf){
+        var y=toMono16(buf);recSt.samples=y;showClip(wavFromSamples(y),"wav");
+        if(rate){recSt.recDone=true;tryFinish()}
+      }).catch(function(){
+        recSt.samples=null;showClip(raw,ext);
+        if(rate){recSt.recDone=true;tryFinish()}
+      });
     };
     mr.start();setRecUi(true);
     $("recbox").classList.add("hidden");
     recSt.timer=setTimeout(stopRec,60000);
-  }).catch(function(){
+  }).catch(function(err){
+    if(rate){st.rating=false;recSt.rate=false;try{dict&&dict.stop()}catch(x){}}
+    setRecUi(false);
     $("recbox").classList.remove("hidden");
-    $("recmsg").textContent="The microphone was blocked. Allow microphone access for this page and try again.";
+    $("recmsg").textContent="The microphone could not start ("+(err&&err.name?err.name:"unknown")+"). Press Check my microphone at the bottom of the page to see why.";
   });
+}
+function needId(){
+  if(sidVal())return false;
+  $("recbox").classList.remove("hidden");
+  $("recmsg").textContent="Please type your student ID at the top of the page first.";
+  window.scrollTo(0,0);$("sid").focus();return true;
+}
+$("rec").onclick=function(){
+  if(recSt.on){stopRec();return}
+  if(st.rating)return;
+  if(needId())return;
+  if(!navigator.mediaDevices||!window.MediaRecorder){note("This browser cannot record. Please open the link in Google Chrome.");return}
+  if(tts)tts.stop();
+  hideRec();recSt.rate=false;
+  startStream(false);
 };
-function markSaved(){if(recSt.saved.indexOf(recSt.name)<0)recSt.saved.push(recSt.name)}
+$("ratebtn").onclick=function(){
+  if(recSt.on){stopRec();return}
+  if(st.rating)return;
+  if(needId())return;
+  if(!navigator.mediaDevices||!window.MediaRecorder){note("This browser cannot record. Please open the link in Google Chrome.");return}
+  if(tts)tts.stop();
+  hideRec();$("vr").classList.add("hidden");renderTarget(null);$("heard").textContent="";
+  st.heardFinal="";st.heardPart="";st.conf=null;
+  st.rating=true;recSt.rate=true;recSt.samples=null;recSt.recDone=false;recSt.srDone=!dict;
+  if(dict){dict.start().catch(function(){recSt.srDone=true})}
+  startStream(true);
+};
+function markSaved(){if(recSt.saved.indexOf(recSt.name)<0)recSt.saved.push(recSt.name);if(recSt.take){recSt.take.saved=true}}
 $("saverec").onclick=function(){
   if(!recSt.wav)return;
   var a=document.createElement("a");a.href=recSt.url;a.download=recSt.name;
   document.body.appendChild(a);a.click();document.body.removeChild(a);
   markSaved();$("recmsg").textContent="Saved as "+recSt.name+". Find it in your Downloads, then send it to your teacher.";
 };
+
+var DRIVE_URL="https://script.google.com/macros/s/AKfycbwUO4F_J3xZQl309QcbYfVwlX_NVvVVGZ2ODtO7mHEirLwjemem8FOhKw_HkBdqp7LPhw/exec";
+function uploadTake(tk,cb){
+  var sid=sidVal();
+  if(!sid){cb(false,"Type your student ID at the top first, then press Send again.");return}
+  if(tk.ext!=="wav"){cb(false,"This recording cannot be sent automatically on this device. Use Save recording or Share recording instead.");return}
+  if(tk.name.indexOf("NOID_")===0)tk.name=sid+tk.name.slice(4);
+  var fr=new FileReader();
+  fr.onload=function(){
+    var b64=String(fr.result).split(",")[1]||"";
+    fetch(DRIVE_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({id:sid,name:tk.name,data:b64})})
+      .then(function(r){return r.json()})
+      .then(function(j){
+        if(j&&j.ok)cb(true,"Sent. Your teacher has received "+tk.name+".");
+        else cb(false,"Your teacher did not receive it ("+((j&&j.msg)||"unknown")+"). Use Save recording and send the file yourself.");
+      })
+      .catch(function(){cb(false,"Could not send. Check your internet and try again, or use Save recording and send the file yourself.")});
+  };
+  fr.onerror=function(){cb(false,"Could not read the recording. Record again.")};
+  fr.readAsDataURL(tk.blob);
+}
+function sendTake(tk,after){
+  if(tk.sending||tk.sent){if(after)after();return}
+  tk.sending=true;tk.msg="Sending "+tk.name+" ... keep this page open.";renderTakes();
+  if(recSt.take===tk)$("recmsg").textContent=tk.msg;
+  uploadTake(tk,function(ok,msg){
+    tk.sending=false;if(ok)tk.sent=true;tk.msg=msg;renderTakes();
+    if(recSt.take===tk)$("recmsg").textContent=msg;
+    if(after)after();
+  });
+}
+$("sendrec").onclick=function(){if(recSt.take)sendTake(recSt.take)};
+$("sendall").onclick=function(){
+  var todo=takes.filter(function(t){return !t.sent&&!t.sending});
+  if(!todo.length){$("takemsg").textContent="Everything has already been sent.";return}
+  $("takemsg").textContent="Sending "+todo.length+(todo.length===1?" recording":" recordings")+" ...";
+  var i=0;
+  (function next(){
+    if(i>=todo.length){var left=takes.filter(function(t){return !t.sent}).length;$("takemsg").textContent=left?left+" could not be sent. Read the message under each one.":"All recordings sent to your teacher.";return}
+    sendTake(todo[i++],next);
+  })();
+};
+function renderTakes(){
+  var box=$("takelist");if(!box)return;box.textContent="";
+  if(!takes.length){box.appendChild(el("p","small","Nothing recorded yet. Press Rate my voice or Record my voice on each line you practise."));$("sendall").classList.add("hidden");return}
+  $("sendall").classList.remove("hidden");
+  takes.forEach(function(tk,i){
+    var d=el("div","take");
+    d.appendChild(el("div","tkh",(i+1)+". "+tk.name));
+    d.appendChild(el("div","small",tk.text));
+    d.appendChild(el("div","small",tk.overall!=null?"Pronunciation "+(tk.pron?tk.pron.score+"%":"not measured")+", voice modulation "+(tk.mod&&tk.mod.ok?tk.mod.score+"%":"not measured")+", overall "+tk.overall+"%.":"No rating for this recording."));
+    var au=document.createElement("audio");au.controls=true;au.src=tk.url;au.style.width="100%";au.style.marginTop="6px";d.appendChild(au);
+    var b=el("button","btn",tk.sent?"Sent":"Send to my teacher");b.type="button";b.disabled=!!(tk.sent||tk.sending);b.onclick=function(){sendTake(tk)};d.appendChild(b);
+    if(tk.msg)d.appendChild(el("div","small",tk.msg));
+    box.appendChild(d);
+  });
+}
+renderTakes();
 $("sharerec").onclick=function(){
   if(!recSt.wav)return;
   var f=new File([recSt.wav],recSt.name,{type:recSt.wav.type});
   navigator.share({files:[f],title:recSt.name}).then(function(){markSaved()}).catch(function(){});
+};
+
+function explain(name){
+  var m={
+    NotAllowedError:"Blocked. Either the page was blocked in Chrome, Chrome is blocked in your computer settings, or this page is shown inside a frame that does not allow the microphone.",
+    PermissionDeniedError:"Blocked. Allow the microphone for this page in Chrome and in your computer settings.",
+    NotFoundError:"No microphone was found. Plug in or switch on a microphone, or choose one in your computer sound settings.",
+    NotReadableError:"The microphone is busy or the system refused it. Close Zoom, Meet, Teams or any other app that uses the microphone, then try again.",
+    OverconstrainedError:"The chosen microphone is not available. Choose another input in your sound settings.",
+    SecurityError:"The browser refused for security reasons. Open the page from its https web address.",
+    NotSupportedError:"This page cannot use the microphone here. Open it from its https web address in Google Chrome.",
+    AbortError:"The microphone request was interrupted. Try again."
+  };
+  return m[name]||"Unknown problem.";
+}
+$("diag").onclick=function(){
+  var out=$("diagout"),L=[];
+  function show(){out.textContent=L.join("\n")}
+  L.push("Page address: "+location.protocol+"//"+(location.host||"(local file)"));
+  L.push("Secure page: "+(window.isSecureContext?"yes":"no"));
+  var framed=false;try{framed=window.self!==window.top}catch(x){framed=true}
+  L.push("Shown inside a frame: "+(framed?"yes (this often blocks the microphone)":"no"));
+  var pol="unknown";
+  try{var pp=document.permissionsPolicy||document.featurePolicy;if(pp&&pp.allowsFeature)pol=pp.allowsFeature("microphone")?"yes":"no (this page may not use the microphone)"}catch(x){}
+  L.push("Browser policy allows microphone: "+pol);
+  show();
+  var p1=(navigator.permissions&&navigator.permissions.query)?navigator.permissions.query({name:"microphone"}).then(function(r){L.push("Permission for this page: "+r.state+(r.state==="denied"?" (blocked in Chrome site settings)":""))}).catch(function(){L.push("Permission for this page: cannot be read")}):Promise.resolve(L.push("Permission for this page: cannot be read"));
+  p1.then(function(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices){L.push("Microphone list: not supported in this browser");return}
+    return navigator.mediaDevices.enumerateDevices().then(function(d){L.push("Microphones found: "+d.filter(function(x){return x.kind==="audioinput"}).length)}).catch(function(){});
+  }).then(function(){
+    show();
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){L.push("Result: this browser cannot use the microphone. Please open the page in Google Chrome.");show();return}
+    return navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      stream.getTracks().forEach(function(t){t.stop()});
+      L.push("Result: the microphone works on this page. Recording should work now.");show();
+    }).catch(function(err){
+      L.push("Result: "+(err&&err.name?err.name:"error")+". "+explain(err&&err.name));show();
+    });
+  });
 };
 })();
 </script>
