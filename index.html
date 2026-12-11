@@ -125,7 +125,7 @@ canvas#cv{width:100%;height:auto;margin-top:10px;border:1px solid var(--line);bo
     <div class="btns" style="margin-top:10px"><button class="btn primary" id="ratebtn">Rate my voice</button><button class="btn" id="rec">Record my voice</button></div>
     <div id="recbox" class="hidden">
       <audio id="player" controls style="width:100%;margin-top:10px"></audio>
-      <div class="btns" style="margin-top:8px"><button class="btn primary" id="sendrec">Send to my teacher</button><button class="btn" id="saverec">Save recording</button><button class="btn hidden" id="sharerec">Share recording</button></div>
+      <div class="btns" style="margin-top:8px"><button class="btn primary" id="sendrec">Send to my teacher</button><button class="btn" id="saverec">Download a copy</button><button class="btn hidden" id="sharerec">Share recording</button></div>
       <p class="small" id="recmsg"></p>
     </div>
     <div id="vr" class="hidden">
@@ -161,9 +161,9 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
       <li>Press Speak, say the line from memory in the same rhythm, then press the button again to stop. This is mimicry.</li>
       <li>Green words matched what you said. Red words were missed or sounded different, so listen to them again.</li>
       <li>Press Rate my voice, say the line, then pause. You will see scores for pronunciation and voice modulation, a picture of your pitch, and tips.</li>
-      <li>Type your student ID at the top. Press Record my voice, say the line, press Stop, listen to yourself, then press Send to my teacher. If sending does not work, press Save recording or Share recording and send the file to your teacher yourself.</li>
+      <li>Type your student ID at the top. Press Record my voice, say the line, press Stop, listen to yourself, then check that the message says Sent. If sending does not work, press Download a copy or Share recording and send the file to your teacher yourself.</li>
     </ol>
-    <p class="small">Your browser&#39;s own speech service listens to your voice and the page checks which words were recognised. When you press Rate my voice or Record my voice, the page also keeps your recording on your phone for this visit and measures your pitch, stress, pace and pauses. Nothing is sent to your teacher until you press Send. Listen to the tips under each line and use your own ear as well.</p>
+    <p class="small">Your browser&#39;s own speech service listens to your voice and the page checks which words were recognised. When you press Rate my voice or Record my voice, the page also keeps your recording on your phone for this visit and measures your pitch, stress, pace and pauses. Each recording is sent to your teacher automatically as soon as you stop recording, using the student ID you typed. Listen to the tips under each line and use your own ear as well.</p>
   </div>
 
   <details class="card how">
@@ -196,7 +196,7 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
 
   <div class="card own" id="takescard">
     <h2>My recordings this visit</h2>
-    <p class="small">Every time you press Rate my voice or Record my voice, the recording is kept here, with its scores and feedback. Recordings are lost if you close or refresh this page, so send them before you leave.</p>
+    <p class="small">Every time you press Rate my voice or Record my voice, the recording is kept here and sent to your teacher automatically. If a recording shows an error, press Send to my teacher under it. Recordings stay here only until you close or refresh this page.</p>
     <div id="takelist"></div>
     <div class="btns" style="margin-top:10px"><button class="btn primary hidden" id="sendall">Send all to my teacher</button></div>
     <p class="small" id="takemsg"></p>
@@ -665,9 +665,10 @@ function showClip(blob,ext){
   recSt.url=URL.createObjectURL(blob);
   var tk={key:key,text:unitText(),name:recSt.name,ext:ext,blob:blob,url:recSt.url,take:recSt.counts[key],sent:false,sending:false,saved:false,pron:null,mod:null,overall:null,advice:[],meas:"",msg:"",fresh:true};
   recSt.take=tk;takes.push(tk);renderTakes();
+  if(ext==="wav"&&sidVal())setTimeout(function(){sendTake(tk)},50);
   $("player").src=recSt.url;
   $("recbox").classList.remove("hidden");
-  $("recmsg").textContent="File name: "+recSt.name+". Listen first. If you are happy, press Send to my teacher.";
+  $("recmsg").textContent="File name: "+recSt.name+". It is sent to your teacher automatically. If the message below says it was not sent, press Send to my teacher.";
   var canShare=false;
   try{var f=new File([blob],recSt.name,{type:blob.type});canShare=!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(x){}
   $("sharerec").classList.toggle("hidden",!canShare);
@@ -1075,11 +1076,11 @@ $("saverec").onclick=function(){
   markSaved();$("recmsg").textContent="Saved as "+recSt.name+". Find it in your Downloads, then send it to your teacher.";
 };
 
-var DRIVE_URL="https://script.google.com/macros/s/AKfycbwUO4F_J3xZQl309QcbYfVwlX_NVvVVGZ2ODtO7mHEirLwjemem8FOhKw_HkBdqp7LPhw/exec";
+var DRIVE_URL="https://script.google.com/macros/s/AKfycbx5PYF2uYSjtSI9c-HxLAhmRtCnmIAJzb3aGZSStwc5zmU2E2wKr8sEpi4-cKZRsvMqug/exec";
 function uploadTake(tk,cb){
   var sid=sidVal();
   if(!sid){cb(false,"Type your student ID at the top first, then press Send again.");return}
-  if(tk.ext!=="wav"){cb(false,"This recording cannot be sent automatically on this device. Use Save recording or Share recording instead.");return}
+  if(tk.ext!=="wav"){cb(false,"This recording cannot be sent automatically on this device. Use Download a copy or Share recording instead.");return}
   if(tk.name.indexOf("NOID_")===0)tk.name=sid+tk.name.slice(4);
   var fr=new FileReader();
   fr.onload=function(){
@@ -1088,9 +1089,9 @@ function uploadTake(tk,cb){
       .then(function(r){return r.json()})
       .then(function(j){
         if(j&&j.ok)cb(true,"Sent. Your teacher has received "+tk.name+".");
-        else cb(false,"Your teacher did not receive it ("+((j&&j.msg)||"unknown")+"). Use Save recording and send the file yourself.");
+        else cb(false,"Your teacher did not receive it ("+((j&&j.msg)||"unknown")+"). Use Download a copy and send the file yourself.");
       })
-      .catch(function(){cb(false,"Could not send. Check your internet and try again, or use Save recording and send the file yourself.")});
+      .catch(function(){cb(false,"Could not send. Check your internet and try again, or use Download a copy and send the file yourself.")});
   };
   fr.onerror=function(){cb(false,"Could not read the recording. Record again.")};
   fr.readAsDataURL(tk.blob);
