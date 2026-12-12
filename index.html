@@ -145,6 +145,10 @@ h1{font-size:1.5rem;margin:6px 0 2px;letter-spacing:.2px}
 .pgrp .ph{font-weight:700;margin-bottom:4px}
 .pgrp .pt{color:var(--acc);font-weight:700;margin-top:6px}
 .take img{max-width:100%;border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.wvbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font:.85rem -apple-system,"Segoe UI",Roboto,sans-serif}
+.wvbar button{font:inherit;min-width:40px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.wvlab{color:var(--mute);margin-left:4px}
+.wvc{display:block;width:100%;height:250px;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);touch-action:pan-y;cursor:pointer}
 .take .tkscore{font:600 .9rem -apple-system,"Segoe UI",Roboto,sans-serif;margin-top:8px}
 .take .tkh2{font:700 .85rem -apple-system,"Segoe UI",Roboto,sans-serif;margin-top:10px}
 .take .tkol{font:.85rem/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding-left:20px;margin:4px 0}
@@ -179,6 +183,7 @@ canvas#cv{width:100%;height:auto;margin-top:10px;border:1px solid var(--line);bo
       <div class="tiles" id="tiles"></div>
       <canvas id="cv" width="640" height="270" aria-label="Your pitch curve"></canvas>
       <div class="small" id="cvnote"></div>
+      <div id="wvbox"></div>
       <div id="vrparts" style="margin-top:8px"></div>
       <p class="small" id="vrnote"></p>
       <div id="moments" class="hidden"><h2 style="font-size:1rem;margin:12px 0 4px;font-family:-apple-system,'Segoe UI',Roboto,sans-serif">Moments to practise</h2><ol id="momlist"></ol></div>
@@ -243,7 +248,7 @@ textarea{width:100%;min-height:90px;font:1rem/1.45 Georgia,serif;padding:10px;bo
     <div id="hist"><span class="small">Nothing yet. Your best scores are saved on this device.</span></div>
     <div class="btns" style="margin-top:10px"><button class="btn" id="clear">Clear history</button></div>
   </div>
-  <p class="small" style="text-align:center">Page version: 11 Dec 2026, report can be made as a PDF and sent to your teacher</p>
+  <p class="small" style="text-align:center">Page version: 11 Dec 2026, zoomable sound view with pauses and pitch</p>
 </div>
 
 <script>
@@ -1094,6 +1099,178 @@ function analyseVoice(x,sr,ex){
 /*VR-END*/
 
 function bandOf(v){return v>=80?"Strong":v>=60?"Good":v>=40?"Developing":"Keep practising"}
+/*WV-START*/
+function wavSamples(blob){
+  return blob.arrayBuffer().then(function(ab){
+    try{
+      var dv=new DataView(ab);
+      if(ab.byteLength>44&&dv.getUint32(0,false)===0x52494646){
+        var o=12,sr=0,ch=0,bits=0;
+        while(o+8<=ab.byteLength){
+          var id=dv.getUint32(o,false),sz=dv.getUint32(o+4,true);
+          if(id===0x666d7420){ch=dv.getUint16(o+10,true);sr=dv.getUint32(o+12,true);bits=dv.getUint16(o+22,true)}
+          else if(id===0x64617461){
+            if(bits===16&&ch===1&&sr===16000){
+              var n=Math.floor(Math.min(sz,ab.byteLength-o-8)/2),y=new Float32Array(n);
+              for(var i=0;i<n;i++)y[i]=dv.getInt16(o+8+i*2,true)/32768;
+              return y;
+            }
+            break;
+          }
+          o+=8+sz+(sz&1);
+        }
+      }
+    }catch(x){}
+    return decode(ab).then(toMono16);
+  });
+}
+function waveAnalyse(text,y){
+  try{
+    var ann=annotate(text),arrows=ann.match(/[↗↘]/g)||[];
+    var nStress=ann.split(/\s+/).filter(function(w){var c=w.replace(/[^A-Za-z']/g,"");return c.length>1&&c===c.toUpperCase()}).length;
+    var m=analyseVoice(y,16000,{arrows:arrows,nStress:nStress,nWords:words(text).length});
+    return (m&&m.ok)?m.draw:null;
+  }catch(x){return null}
+}
+function WaveView(box,y,d,au){
+  box.textContent="";
+  if(!y||!y.length)return;
+  var sr=16000,dur=y.length/sr,t0=0,span=dur,minSpan=Math.min(0.03,dur),stopAt=null,raf=0;
+  var bar=el("div","wvbar");
+  function btn(t,lab,f){var b=el("button",null,t);b.type="button";b.setAttribute("aria-label",lab);b.onclick=f;bar.appendChild(b);return b}
+  btn("−","Zoom out",function(){zoom(2)});
+  btn("+","Zoom in",function(){zoom(0.5)});
+  btn("Whole recording","Show the whole recording",function(){t0=0;span=dur;draw()});
+  btn("Play this part","Play the part shown",function(){try{au.currentTime=t0;stopAt=t0+span;au.play()}catch(x){}});
+  var lab=el("span","wvlab","");bar.appendChild(lab);
+  var cv=document.createElement("canvas");cv.className="wvc";cv.setAttribute("aria-label","Zoomable view of your sound wave, pauses and pitch");
+  box.appendChild(el("div","tkh2","Zoomable sound view"));
+  box.appendChild(bar);box.appendChild(cv);
+  box.appendChild(el("div","small","Top: your sound wave. Grey blocks are pauses, with their length. Bottom: your pitch, higher or lower than your usual level. Red dots are loudness peaks (stress) and numbered circles are moments to practise. Tap to play from that point. Drag sideways to move. Use + and −, or pinch, to zoom in and out."));
+  var pk=0;for(var i=0;i<y.length;i+=4){var a=Math.abs(y[i]);if(a>pk)pk=a}pk=pk||1;
+  var lo=-6,hi=6;
+  if(d){for(i=0;i<d.sm.length;i++){var v=d.sm[i];if(!isNaN(v)){if(v<lo)lo=v;if(v>hi)hi=v}}lo=Math.floor(lo)-1;hi=Math.ceil(hi)+1}
+  function clampV(){span=Math.min(Math.max(span,minSpan),dur);t0=Math.min(Math.max(0,t0),dur-span)}
+  function zoom(f){var c=(!au.paused&&au.currentTime>=t0&&au.currentTime<=t0+span)?au.currentTime:t0+span/2;span*=f;clampV();t0=c-span/2;clampV();draw()}
+  function col(n,f){var v=getComputedStyle(document.documentElement).getPropertyValue(n).trim();return v||f}
+  function draw(){
+    if(!document.body.contains(cv))return;
+    var r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(300,Math.round(r.width||600)),h=250;
+    if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+    var g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+    var acc=col("--acc","#0f6b66"),mute=col("--mute","#777"),line=col("--line","#ccc"),miss=col("--miss","#b3261e"),ink=col("--ink","#222");
+    var rT=16,wT=20,wH=104,pT=wT+wH+8,pH=h-pT-4;
+    function X(t){return (t-t0)/span*w}
+    g.font="11px -apple-system,Segoe UI,Roboto,sans-serif";
+    // pauses
+    if(d){
+      for(var k=1;k<d.groups.length;k++){
+        var a=d.groups[k-1][1]*d.hop/d.sr,b=d.groups[k][0]*d.hop/d.sr,xa=X(a),xb=X(b);
+        if(xb<0||xa>w)continue;
+        g.fillStyle=line;g.globalAlpha=0.6;g.fillRect(xa,wT,xb-xa,h-wT-4);g.globalAlpha=1;
+        if(xb-xa>34){g.fillStyle=mute;g.textAlign="center";g.fillText((b-a).toFixed(1)+" s",(xa+xb)/2,wT+12)}
+      }
+    }
+    // ruler
+    var steps=[0.02,0.05,0.1,0.2,0.5,1,2,5,10],st=steps[steps.length-1];
+    for(k=0;k<steps.length;k++){if(steps[k]*w/span>=64){st=steps[k];break}}
+    g.fillStyle=mute;g.strokeStyle=line;g.textAlign="center";
+    for(var tt=Math.ceil(t0/st)*st;tt<=t0+span+1e-9;tt+=st){
+      var xx=X(tt);g.beginPath();g.moveTo(xx,rT-4);g.lineTo(xx,rT+2);g.stroke();
+      g.fillText((st<0.1?tt.toFixed(2):st<1?tt.toFixed(1):tt.toFixed(0))+" s",Math.min(Math.max(xx,14),w-14),rT-6);
+    }
+    // waveform
+    var mid=wT+wH/2,amp=wH/2-4;
+    g.strokeStyle=line;g.beginPath();g.moveTo(0,mid);g.lineTo(w,mid);g.stroke();
+    var spp=span*sr/w;
+    g.strokeStyle=acc;g.fillStyle=acc;
+    if(spp<2){
+      var s0=Math.max(0,Math.floor(t0*sr)),s1=Math.min(y.length-1,Math.ceil((t0+span)*sr));
+      g.lineWidth=1.2;g.beginPath();
+      for(var s=s0;s<=s1;s++){var px=X(s/sr),py=mid-y[s]/pk*amp;if(s===s0)g.moveTo(px,py);else g.lineTo(px,py)}
+      g.stroke();
+    }else{
+      for(var p=0;p<w;p++){
+        var a0=Math.floor((t0+p/w*span)*sr),a1=Math.floor((t0+(p+1)/w*span)*sr);
+        if(a1<=a0)a1=a0+1;if(a0>=y.length)break;
+        var mn=1,mx=-1;
+        for(var q=a0;q<a1&&q<y.length;q++){var vv=y[q];if(vv<mn)mn=vv;if(vv>mx)mx=vv}
+        g.fillRect(p,mid-mx/pk*amp,1,Math.max(1,(mx-mn)/pk*amp));
+      }
+    }
+    // pitch lane
+    g.strokeStyle=line;g.strokeRect(0.5,pT+0.5,w-1,pH-1);
+    if(d){
+      function Y(v){return pT+pH-4-(v-lo)/(hi-lo)*(pH-8)}
+      g.setLineDash([4,4]);g.beginPath();g.moveTo(0,Y(0));g.lineTo(w,Y(0));g.stroke();g.setLineDash([]);
+      g.strokeStyle=ink;g.lineWidth=2.4;g.lineJoin="round";g.beginPath();
+      var last=-99,fpt=d.hop/d.sr,i0=Math.max(0,Math.floor(t0/fpt)-1),i1=Math.min(d.sm.length-1,Math.ceil((t0+span)/fpt)+1);
+      for(var f=i0;f<=i1;f++){var sv=d.sm[f];if(isNaN(sv))continue;var fx=X(f*fpt),fy=Y(sv);if(f-last>4)g.moveTo(fx,fy);else g.lineTo(fx,fy);last=f}
+      g.stroke();g.lineWidth=1;
+      (d.peaks||[]).forEach(function(pp){var x=X(pp.i*fpt);if(x<-5||x>w+5)return;g.fillStyle=miss;g.beginPath();g.arc(x,pT+pH-6,3.5,0,6.3);g.fill()});
+      (d.events||[]).forEach(function(e,ei){
+        var x=X(e.f*fpt);if(x<-10||x>w+10)return;
+        g.strokeStyle=miss;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,wT);g.lineTo(x,pT+pH);g.stroke();g.setLineDash([]);
+        g.fillStyle=miss;g.beginPath();g.arc(x,pT+10,8,0,6.3);g.fill();
+        g.fillStyle="#fff";g.font="bold 10px sans-serif";g.textAlign="center";g.fillText(String(ei+1),x,pT+14);
+        g.font="11px -apple-system,Segoe UI,Roboto,sans-serif";
+      });
+      g.fillStyle=mute;g.textAlign="left";g.fillText("higher",4,pT+12);g.fillText("lower",4,pT+pH-14);
+    }else{g.fillStyle=mute;g.textAlign="left";g.fillText("Pitch could not be measured for this take.",8,pT+pH/2)}
+    // playhead
+    var ct=au.currentTime||0;
+    if(ct>=t0&&ct<=t0+span&&(!au.paused||ct>0)){g.strokeStyle=miss;g.lineWidth=1.5;g.beginPath();g.moveTo(X(ct),rT);g.lineTo(X(ct),h-4);g.stroke();g.lineWidth=1}
+    lab.textContent="Showing "+span.toFixed(span<1?2:1)+" s of "+dur.toFixed(1)+" s";
+  }
+  function tAt(cx){var r=cv.getBoundingClientRect();return t0+(cx-r.left)/(r.width||1)*span}
+  function playFrom(t){try{stopAt=null;au.currentTime=Math.max(0,Math.min(dur,t));au.play()}catch(x){}}
+  var ptrs={},drag=null,pinch=null;
+  cv.addEventListener("pointerdown",function(e){
+    try{cv.setPointerCapture(e.pointerId)}catch(x){}
+    ptrs[e.pointerId]=e.clientX;var ids=Object.keys(ptrs);
+    if(ids.length===1){drag={x:e.clientX,t0:t0,moved:false}}
+    else if(ids.length===2){var a=ptrs[ids[0]],b=ptrs[ids[1]];pinch={d:Math.max(10,Math.abs(a-b)),span:span,mid:tAt((a+b)/2)};drag=null}
+  });
+  cv.addEventListener("pointermove",function(e){
+    if(!(e.pointerId in ptrs))return;ptrs[e.pointerId]=e.clientX;
+    var ids=Object.keys(ptrs),r=cv.getBoundingClientRect();
+    if(pinch&&ids.length===2){
+      var a=ptrs[ids[0]],b=ptrs[ids[1]],nd=Math.max(10,Math.abs(a-b));
+      span=pinch.span*pinch.d/nd;clampV();t0=pinch.mid-((a+b)/2-r.left)/(r.width||1)*span;clampV();draw();
+    }else if(drag){
+      var dx=e.clientX-drag.x;if(Math.abs(dx)>5)drag.moved=true;
+      if(drag.moved){t0=drag.t0-dx/(r.width||1)*span;clampV();draw()}
+    }
+  });
+  function up(e){
+    if(drag&&!drag.moved&&e.type==="pointerup")playFrom(tAt(e.clientX));
+    delete ptrs[e.pointerId];
+    if(Object.keys(ptrs).length<2)pinch=null;
+    drag=null;
+  }
+  cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+  cv.addEventListener("wheel",function(e){
+    if(e.ctrlKey||e.metaKey){e.preventDefault();var c=tAt(e.clientX),r=cv.getBoundingClientRect();span*=e.deltaY>0?1.25:0.8;clampV();t0=c-(e.clientX-r.left)/(r.width||1)*span;clampV();draw()}
+    else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){e.preventDefault();t0+=e.deltaX/(cv.getBoundingClientRect().width||1)*span;clampV();draw()}
+  },{passive:false});
+  function tick(){
+    raf=0;
+    if(!document.body.contains(cv))return;
+    if(!au.paused){
+      if(stopAt!=null&&au.currentTime>=stopAt){au.pause();stopAt=null}
+      else if(stopAt==null&&(au.currentTime>t0+span||au.currentTime<t0)){t0=au.currentTime-span*0.1;clampV()}
+      draw();raf=requestAnimationFrame(tick);
+    }else draw();
+  }
+  function onPlay(){if(!raf)raf=requestAnimationFrame(tick)}
+  if(au._wvOff)au._wvOff();
+  au.addEventListener("play",onPlay);au.addEventListener("pause",onPlay);au.addEventListener("seeked",onPlay);
+  au._wvOff=function(){au.removeEventListener("play",onPlay);au.removeEventListener("pause",onPlay);au.removeEventListener("seeked",onPlay)};
+  window.addEventListener("resize",function(){if(document.body.contains(cv))draw()});
+  draw();
+}
+/*WV-END*/
+
 function drawCurve(d){
   var cv=$("cv"),g=cv.getContext("2d"),W=cv.width,H=cv.height,cs=getComputedStyle(document.documentElement);
   var acc=cs.getPropertyValue("--acc").trim()||"#0f6b66",mute=cs.getPropertyValue("--mute").trim()||"#777",line=cs.getPropertyValue("--line").trim()||"#ccc",miss=cs.getPropertyValue("--miss").trim()||"#b3261e";
@@ -1265,6 +1442,7 @@ function finishRating(){
   var overall=sc.length?Math.round(mean(sc)):null;
   var advice=partialMsg?["Next step: record this line again and say the whole line in one go. Speak at a steady pace and do not stop in the middle."]:adviceFor(mod,pron);
   renderVoiceReport(pron,mod,overall,advice,partialMsg);
+  try{if(recSt.samples)WaveView($("wvbox"),recSt.samples,(mod&&mod.ok)?mod.draw:null,$("player"));else $("wvbox").textContent=""}catch(x){}
   var tk=recSt.take;
   if(tk&&tk.fresh){
     tk.fresh=false;tk.pron=pron;tk.overall=overall;tk.advice=advice;tk.partial=partialMsg;
@@ -1401,6 +1579,15 @@ function renderTakes(){
     d.appendChild(el("div","small",tk.text));
     var au=document.createElement("audio");au.controls=true;au.src=tk.url;au.style.width="100%";au.style.marginTop="6px";d.appendChild(au);
     var b=el("button","btn",tk.sent?"Sent":"Send to my teacher");b.type="button";b.disabled=!!(tk.sent||tk.sending);b.onclick=function(){sendTake(tk)};d.appendChild(b);
+    if(tk.blob){
+      var wvh=el("div");var zb=el("button","btn","Open zoomable view");zb.type="button";
+      zb.onclick=function(){
+        if(wvh.childNodes.length){wvh.textContent="";zb.textContent="Open zoomable view";return}
+        zb.textContent="Opening ...";
+        wavSamples(tk.blob).then(function(y){WaveView(wvh,y,waveAnalyse(tk.text,y),au);zb.textContent="Close zoomable view"}).catch(function(){zb.textContent="Open zoomable view";wvh.textContent="";wvh.appendChild(el("div","small","This recording could not be opened on this device."))});
+      };
+      d.appendChild(zb);d.appendChild(wvh);
+    }
     if(tk.msg)d.appendChild(el("div","small",tk.msg));
     if(tk.overall!=null){
       var band=function(v){return v>=80?"Strong":v>=60?"Good":v>=40?"Developing":"Keep practising"};
